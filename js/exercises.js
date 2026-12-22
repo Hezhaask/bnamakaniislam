@@ -17,10 +17,10 @@ function truefalse(ex, c) {
     const mk = v => h('button', { type: 'button', class: 'pick', 'aria-describedby': lab, onclick: e => {
       if (row.dataset.ok) return;
       if (v !== it.answer) { nudge(e.currentTarget); tell(fb, pick(ui.tryAgain)); return; }
-      row.dataset.ok = '1'; row.querySelectorAll('button').forEach(b => { b.setAttribute('aria-disabled', 'true'); });
+      row.dataset.ok = '1'; if (ex.paint) row.classList.add(v ? 'pg' : 'pr'); row.querySelectorAll('button').forEach(b => { b.setAttribute('aria-disabled', 'true'); });
       e.currentTarget.classList.add('right'); e.currentTarget.setAttribute('aria-pressed', 'true');
       if (--left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
-    } }, icon(v ? 'check' : 'cross'), h('span', {}, v ? ui.true : ui.false));
+    } }, ex.paint ? h('i', { class: 'dot ' + (v ? 'dg' : 'dr'), 'aria-hidden': 'true' }) : icon(v ? 'check' : 'cross'), h('span', {}, ex.labels ? ex.labels[v ? 0 : 1] : v ? ui.true : ui.false));
     row.append(h('div', { class: 'two' }, mk(true), mk(false)));
     return row;
   })), fb];
@@ -46,16 +46,16 @@ function match(ex, c) {
     p.disabled = w.disabled = true; p.classList.add('right'); w.classList.add('right'); links.push([p, w]); draw();
     if (--left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
   };
-  const pics = ex.pairs.map(p => h('button', { type: 'button', class: 'mpic', 'data-w': p.word, 'aria-pressed': 'false', onclick: e => { a = a === e.currentTarget ? null : e.currentTarget; setSel(a, pics.filter(x => !x.disabled)); tryPair(); } }, p.image ? image(p.image) : p.left));
-  const words = ex.words.map(w => h('button', { type: 'button', class: 'mword', 'data-w': w, 'aria-pressed': 'false', onclick: e => { b = b === e.currentTarget ? null : e.currentTarget; setSel(b, words.filter(x => !x.disabled)); tryPair(); } }, w));
+  const pics = ex.pairs.map(p => h('button', { type: 'button', 'data-w': p.word, 'aria-pressed': 'false', class: 'mpic' + (p.image ? '' : ' txt'), onclick: e => { a = a === e.currentTarget ? null : e.currentTarget; setSel(a, pics.filter(x => !x.disabled)); tryPair(); } }, p.image ? image(p.image) : rich(p.left, c.arabic)));
+  const words = ex.words.map(w => h('button', { type: 'button', class: 'mword', 'data-w': w, 'aria-pressed': 'false', onclick: e => { b = b === e.currentTarget ? null : e.currentTarget; setSel(b, words.filter(x => !x.disabled)); tryPair(); } }, rich(w, c.arabic)));
   const box = h('div', { class: 'match' }, h('div', {}, pics), h('div', {}, words), svg);
   new ResizeObserver(draw).observe(box);
-  return [h('p', { class: 'help' }, ui.matchHelp), box, fb];
+  return [h('p', { class: 'help' }, ex.pairs[0].image ? ui.matchHelp : ui.matchHelpText), box, fb];
 }
 
 function fill(ex, c) {
   const { ui, done } = c, fb = feedback(), val = ex.answers.map(() => null); let fin = false;
-  const chips = ex.bank.map((w, i) => h('button', { type: 'button', class: 'chip', onclick: () => {
+  const chips = ex.bank.map((w, i) => h('button', { type: 'button', class: 'chip' + (ex.ar ? ' ar' : ''), onclick: () => {
     if (fin || val.includes(i)) return;
     const k = val.indexOf(null); if (k < 0) return;
     val[k] = i; paint();
@@ -67,21 +67,22 @@ function fill(ex, c) {
     slots.forEach((s, k) => { const w = val[k] == null ? '' : ex.bank[val[k]]; s.textContent = w || '\u00a0'; s.setAttribute('aria-label', `${ui.blank} ${ar(k + 1)}: ${w || ui.empty}`); });
   }
   function judge() {
-    const bad = val.map((v, k) => ex.bank[v] === ex.answers[k] ? -1 : k).filter(k => k >= 0);
+    const ok = (v, k) => ex.anyOrder ? ex.answers.includes(ex.bank[v]) : ex.bank[v] === ex.answers[k];
+    const bad = val.map((v, k) => ok(v, k) ? -1 : k).filter(k => k >= 0);
     if (bad.length) { bad.forEach(k => nudge(slots[k])); tell(fb, pick(ui.tryAgain)); setTimeout(() => { bad.forEach(k => { val[k] = null; }); paint(); }, 650); return; }
     fin = true; slots.forEach(s => s.classList.add('right')); tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done();
   }
   paint();
   const parts = ex.text.split(/\{(\d)\}/).map((t, i) => i % 2 ? slots[+t] : t);
-  return [h('p', { class: 'help' }, ui.fillHelp), h('p', { class: 'fill' }, parts), h('div', { class: 'bank' }, chips), fb];
+  return [h('p', { class: 'help' }, ui.fillHelp), h('p', { class: 'fill' + (ex.ar ? ' quran' : '') }, parts.map(x => typeof x === 'string' ? rich(x, c.arabic) : x)), h('div', { class: 'bank' }, chips), fb];
 }
 
 function order(ex, c) {
   const { ui, done } = c, fb = feedback(), n = ex.items.length, slots = Array(n).fill(null); let fin = false;
-  const tray = h('div', { class: 'tray' }), row = h('ol', { class: 'slots' });
+  const kind = ex.items[0].image ? '' : ' words', tray = h('div', { class: 'tray' + kind }), row = h('ol', { class: 'slots' + kind });
   const put = (i, k) => { const old = slots.indexOf(i); if (old >= 0) slots[old] = null; slots[k] = i; paint(); if (!slots.includes(null)) judge(); };
   const card = (it, i, placed) => {
-    const b = h('button', { type: 'button', class: 'ocard', 'data-i': i }, image(it.image, '', true), h('span', {}, it.text));
+    const b = h('button', { type: 'button', class: 'ocard' + (it.image ? '' : ' txt'), 'data-i': i }, it.image && image(it.image, '', true), it.text && h('span', ex.ar ? { class: 'ar', lang: 'ar' } : {}, it.text));
     let moved = false;
     b.addEventListener('click', () => {
       if (fin || moved) { moved = false; return; }
@@ -122,7 +123,7 @@ function order(ex, c) {
     setTimeout(() => { bad.forEach(k => { slots[k] = null; }); paint(); }, 900);
   }
   paint();
-  return [h('p', { class: 'help' }, ui.orderHelp), row, tray, fb];
+  return [h('p', { class: 'help' }, kind ? ui.orderHelpText : ui.orderHelp), row, tray, fb];
 }
 
 function write(ex, c) {
@@ -136,12 +137,80 @@ function write(ex, c) {
     e.preventDefault(); const v = inputs.map(x => x.value.trim()); saveText(v);
     const miss = v.findIndex(x => !x);
     if (miss >= 0) { inputs[miss].focus(); tell(fb, ui.writeNeed); return; }
-    tell(fb, ui.writeSaved, true); done();
+    tell(fb, ui.writeSaved, true); showModel(); done();
   } }, inputs.map((x, i) => h('div', {}, ex.lines > 1 && h('b', { 'aria-hidden': 'true' }, ar(i + 1)), x)), h('button', { type: 'submit', class: 'btn green' }, ui.save));
-  return [form, h('p', { class: 'help' }, ui.writeHelp), fb];
+  const model = h('div', { class: 'model', hidden: true });
+  function showModel() {
+    if (!ex.model && !ex.ask) return;
+    model.hidden = false;
+    model.replaceChildren(h('b', {}, ex.ask ? ui.askParent : ui.bookAnswer), ex.model && (ex.model.length > 1 ? h('ul', {}, ex.model.map(x => h('li', {}, rich(x, c.arabic)))) : h('p', {}, rich(ex.model[0], c.arabic))) || '');
+  }
+  if (c.isDone) showModel();
+  return [form, h('p', { class: 'help' }, ui.writeHelp), fb, model];
 }
 
-const KINDS = { truefalse, match, fill, order, write };
+function choice(ex, c) {
+  const { ui, done } = c, fb = feedback(); let fin = false;
+  return [h('div', { class: 'opts' }, ex.options.map(o => h('button', { type: 'button', class: 'pick', onclick: e => {
+    if (fin) return;
+    if (o !== ex.answer) { nudge(e.currentTarget); tell(fb, pick(ui.tryAgain)); return; }
+    fin = true; e.currentTarget.classList.add('right'); e.currentTarget.setAttribute('aria-pressed', 'true');
+    e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-disabled', 'true'));
+    tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done();
+  } }, h('span', ex.ar ? { class: 'ar', lang: 'ar' } : {}, ex.ar ? o : rich(o, c.arabic))))), fb];
+}
+
+function pickMany(ex, c) {
+  const { ui, done } = c, fb = feedback(); let left = ex.need;
+  const cnt = h('p', { class: 'help' }), paint = () => { cnt.textContent = `${ui.pickHelp} ${ar(ex.need - left)} ${ui.of} ${ar(ex.need)}`; };
+  paint();
+  return [cnt, h('div', { class: 'opts' }, ex.options.map(o => h('button', { type: 'button', class: 'pick', 'aria-pressed': 'false', onclick: e => {
+    const b = e.currentTarget; if (!left || b.classList.contains('right')) return;
+    if (!ex.answers.includes(o)) { nudge(b); tell(fb, pick(ui.tryAgain)); return; }
+    b.classList.add('right'); b.setAttribute('aria-pressed', 'true'); left--; paint();
+    if (left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
+  } }, h('span', {}, rich(o, c.arabic))))), fb];
+}
+
+// ڕەنگکردن: وێنە هێڵکارییەکە دەکرێت بە چەند ناوچەیەک و بە لێدانێک پڕ دەکرێتەوە.
+const PALETTE = [['#F3BD4A', 'زەرد'], ['#2E8B57', 'سەوز'], ['#4A90C2', 'شین'], ['#D9627F', 'پەمەیی'], ['#C8641E', 'پرتەقاڵی'], ['#8E6BBF', 'مۆر']];
+function color(ex, c) {
+  const { ui, done } = c, fb = feedback(), filled = new Set(); let cur = 0, fin = false;
+  const pots = PALETTE.map(([v, n], i) => h('button', { type: 'button', class: 'pot', style: `--p:${v}`, 'aria-label': n, title: n, 'aria-pressed': i === 0, onclick: () => { cur = i; pots.forEach((p, k) => p.setAttribute('aria-pressed', k === i)); } }));
+  const pics = ex.images.map((im, k) => {
+    const S = 300, cv = h('canvas', { width: S, height: S }), g = cv.getContext('2d', { willReadFrequently: true }), map = new Int16Array(S * S); let areas = [], turn = 0;
+    const b = h('button', { type: 'button', class: 'paint', 'aria-label': im.alt, onclick: e => {
+      if (!areas.length) return;
+      let id;
+      if (e.detail) { // لێدان بە پەنجە یان ماوس
+        const r = cv.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * S), y = Math.floor((e.clientY - r.top) / r.height * S);
+        for (let d = 0; d < 26 && !(id > 0); d += 2) for (const [dx, dy] of [[0, 0], [d, 0], [-d, 0], [0, d], [0, -d]]) { const q = map[(y + dy) * S + x + dx]; if (q > 0) { id = q; break; } }
+      } else id = areas[turn++ % areas.length]; // تەختەکلیل
+      if (!(id > 0)) { tell(fb, ui.colorInside); return; }
+      const [R, G, B] = PALETTE[cur][0].match(/\w\w/g).map(v => parseInt(v, 16)), d = g.getImageData(0, 0, S, S);
+      for (let i = 0; i < map.length; i++) if (map[i] === id) { d.data[i * 4] = R; d.data[i * 4 + 1] = G; d.data[i * 4 + 2] = B; }
+      g.putImageData(d, 0, 0); filled.add(k); b.classList.add('done');
+      if (!fin && filled.size === ex.images.length) { fin = true; tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
+    } }, cv);
+    const img = new Image();
+    img.onload = () => {
+      g.fillStyle = '#fff'; g.fillRect(0, 0, S, S); g.drawImage(img, 0, 0, S, S);
+      const d = g.getImageData(0, 0, S, S).data, open = i => map[i] === 0 && d[i * 4] > 150;
+      let id = 0;
+      for (let s = 0; s < S * S; s++) {
+        if (!open(s)) continue;
+        const me = s === 0 ? -1 : ++id, st = [s]; map[s] = me; let n = 0;
+        while (st.length) { const i = st.pop(), x = i % S; n++; for (const j of [x > 0 ? i - 1 : -1, x < S - 1 ? i + 1 : -1, i - S, i + S]) if (j >= 0 && j < S * S && open(j)) { map[j] = me; st.push(j); } }
+        if (me > 0 && n > 250) areas.push(me);
+      }
+    };
+    img.src = im.src;
+    return b;
+  });
+  return [h('p', { class: 'help' }, ui.colorHelp), h('div', { class: 'pots', role: 'group', 'aria-label': ui.colors }, pots), h('div', { class: 'paints' }, pics), fb];
+}
+
+const KINDS = { truefalse, match, fill, order, write, choice, pick: pickMany, color };
 export function renderExercise(ex, ctx) {
   const box = h('div', { class: 'ex' }), make = KINDS[ex.type];
   const fillBox = () => box.replaceChildren(...make(ex, ctx));

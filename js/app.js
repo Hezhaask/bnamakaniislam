@@ -1,6 +1,7 @@
 import { h, ar, say, image, icon, btn, iconBtn, rich, dialog } from './ui.js';
 import * as store from './store.js';
 import { renderExercise } from './exercises.js';
+import { PAGES, setup } from './pages.js';
 
 const app = document.getElementById('app');
 let book, ui, query = '', view = 0;
@@ -64,9 +65,9 @@ function profileDialog(then) {
 function lessonItem(m, withSection) {
   const st = starsOf(m.id), s = secOf(m), inner = [
     h('span', { class: 'num', style: `background:${s.color}` }, ar(m.number)),
-    h('span', { class: 'lt' }, h('b', {}, m.title), h('small', {}, withSection ? s.title : m.file ? m.story : ui.notReady)),
-    m.file ? h('span', { class: 'st', role: 'img', 'aria-label': `${ar(st.length)} ${ui.of} ${ar(2)} ${ui.stars}` }, ['small', 'big'].map(l => icon('star', st.includes(l) ? 'on' : ''))) : icon('clock', 'wait')];
-  return h('li', {}, m.file ? link(`lesson-${m.id}`, { class: 'lesson' }, inner) : h('div', { class: 'lesson off' }, inner));
+    h('span', { class: 'lt' }, h('b', {}, m.title), h('small', {}, withSection ? s.title : m.story)),
+    h('span', { class: 'st', role: 'img', 'aria-label': `${ar(st.length)} ${ui.of} ${ar(2)} ${ui.stars}` }, ['small', 'big'].map(l => icon('star', st.includes(l) ? 'on' : '')))];
+  return h('li', {}, link(`lesson-${m.id}`, { class: 'lesson' }, inner));
 }
 const norm = s => s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200c]/g, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ھ/g, 'ه').replace(/ڕ/g, 'ر').replace(/ڵ/g, 'ل').replace(/ۆ/g, 'و').replace(/ێ/g, 'ی').toLowerCase().trim();
 
@@ -90,14 +91,16 @@ function home() {
       const ls = book.lessons.filter(m => m.section === s.id), x = totals(ls);
       return link(`section-${s.id}`, { class: 'sec', style: `--c:${s.color}` }, h('span', { class: 'medal' }, image({ ...s.icon, alt: '' })), h('span', { class: 'sect' }, h('small', {}, s.label), h('b', {}, s.title), h('span', {}, `${ar(x.done)} ${ui.of} ${ar(ls.length)} ${ui.lessons}`), bar(x.done, ls.length, s.title)));
     })),
-    h('h2', {}, book.peopleTitle),
+    h('h2', {}, ui.more),
+    h('div', { class: 'tiles' }, [['stars', 'star', book.starsTitle, ui.starsShort], ['memorize', 'quran', book.memorizeTitle, ui.memShort], ['exam', 'pencil', book.examTitle, ui.examShort], ['parents', 'person', ui.parents, ui.parentsShort]].map(([to, ic, a, b]) => link(to, { class: 'tile' }, icon(ic), h('span', {}, h('b', {}, a), h('small', {}, b))))),
+    h('h2', {}, book.peopleTitle), h('div', { class: 'family' }, image({ ...book.family, alt: '' })),
     h('ul', { class: 'people' }, book.people.map(x => h('li', {}, image({ ...x.image, alt: '' }), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))),
     h('footer', { class: 'foot' }, h('b', {}, book.publisher), h('p', {}, book.preparedBy), h('p', {}, book.quranNote)));
   find();
   return [header(), h('main', { id: 'main' },
     h('section', { class: 'hero' }, h('div', { class: 'pic' }, image(book.cover, '', true)),
       h('div', { class: 'say' }, h('h1', { tabindex: -1 }, book.title), h('p', {}, book.ages),
-        up ? h('button', { type: 'button', class: 'btn amber big', onclick: () => p ? begin() : profileDialog(begin) }, h('span', {}, p?.last ? ui.resume : ui.start), icon('left')) : h('p', { class: 'won' }, icon('star', 'on'), ui.allDone),
+        up ? h('button', { type: 'button', class: 'btn amber big', onclick: () => p ? begin() : profileDialog(begin) }, h('span', {}, p?.last ? ui.resume : ui.start), icon('left')) : link('exam', { class: 'btn amber big' }, h('span', {}, book.examTitle), icon('left')), !up && h('p', { class: 'at' }, ui.allDone),
         p?.last && up && h('p', { class: 'at' }, `${ui.resumeAt} ${up.title}`),
         h('div', { class: 'prog' }, h('div', {}, h('span', {}, `${ar(t.done)} ${ui.of} ${ar(book.lessons.length)} ${ui.lessons}`), h('span', { class: 'cnt' }, icon('star', 'on'), ar(t.stars))), bar(t.done, book.lessons.length, ui.progress)))),
     h('div', { class: 'wrap body' }, h('div', { class: 'search' }, icon('search'), search), results, rest))];
@@ -110,10 +113,17 @@ function section(id) {
 }
 
 /* ---------- بلۆکەکانی وانە ---------- */
-const BLOCK = {
+export const BLOCK = {
   text: (b, a) => h('div', { class: 'text' + (b.strong ? ' strong' : '') }, b.paragraphs.map(p => h('p', {}, rich(p, a)))),
   image: b => h('figure', {}, image(b, '', true), b.caption && h('figcaption', {}, b.caption)),
   chips: b => h('ul', { class: 'facts' }, b.items.map(x => h('li', {}, x))),
+  pair: b => h('figure', { class: 'pairfig' }, h('div', {}, b.images.map(i => image(i, '', true))), h('figcaption', {}, b.caption)),
+  bullets: (b, a) => h('ul', { class: 'bul' }, b.items.map(x => h('li', {}, icon('star'), h('span', {}, rich(x, a))))),
+  info: (b, a) => h('dl', { class: 'info' }, b.rows.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+  table: (b, a) => h('div', { class: 'scroll' }, h('table', {}, h('thead', {}, h('tr', {}, b.head.map(x => h('th', { scope: 'col' }, x)))), h('tbody', {}, b.rows.map(r => h('tr', {}, r.map((x, i) => i ? h('td', i === b.arabicCol ? { class: 'ar', lang: 'ar' } : {}, x) : h('th', { scope: 'row' }, x))))))),
+  zikr: b => h('ul', { class: 'zikr' }, b.items.map(x => h('li', {}, x.image && image(x.image, '', true), h('div', {}, h('b', {}, x.name), h('p', x.kurdish ? {} : { class: 'quran', lang: 'ar' }, x.text), x.times && h('span', { class: 'times' }, x.times), x.note && h('small', {}, x.note))))),
+  compare: b => h('div', { class: 'cmp' }, ['good', 'bad'].map(k => h('div', { class: k }, icon(k === 'good' ? 'check' : 'cross'), h('b', {}, b[k].title), h('p', {}, b[k].text)))),
+  mem: b => h('article', { class: 'holy memo' }, h('p', { class: 'mem' }, icon('star'), ui.memorize), h('p', { class: 'quran', lang: 'ar' }, b.text)),
   points: (b, a) => h('ol', { class: 'points' }, b.items.map((x, i) => h('li', {}, h('b', { 'aria-hidden': 'true' }, ar(i + 1)), h('span', {}, rich(x.text, a)), x.image && image(x.image)))),
   steps: (b, a) => h('ol', { class: 'steps', start: b.items[0].number }, b.items.map(x => h('li', {}, image(x.image, '', true), h('div', {}, h('b', {}, ar(x.number)), h('p', {}, rich(x.text, a)), x.times && h('span', { class: 'times' }, x.times))))),
   ayah: b => h('article', { class: 'holy' }, b.memorize && h('p', { class: 'mem' }, icon('star'), ui.memorize), h('p', { class: 'ref' }, b.ref), h('p', { class: 'quran', lang: 'ar' }, b.text), h('p', {}, h('b', {}, ui.meaningAyah + ' '), b.meaning), b.note && h('p', { class: 'note' }, icon('star'), h('span', {}, b.note))),
@@ -159,11 +169,11 @@ async function lessonView(m, forced, id) {
   function body(x) {
     if (x.type === 'goal') return [h('div', { class: 'cover', style: `--c:${s.color}` }, h('span', { class: 'num' }, ar(m.number)), h('div', {}, h('p', {}, s.title), h('h1', { tabindex: -1 }, m.title))), h('section', { class: 'goals' }, h('h2', {}, icon('target'), x.title), h('ul', {}, x.goals.map(g => h('li', {}, icon('check'), h('span', {}, rich(g, L.arabic)))))), sound];
     if (x.type === 'content') return [title(x.icon, x.title, x.part), h('div', { class: 'blocks' + (x.blocks.some(b => b.type === 'image') ? ' side' : '') }, x.blocks.map(b => BLOCK[b.type]?.(b, L.arabic)))];
-    if (x.type === 'exercise') return [h('p', { class: 'lvl ' + x.ex.level }, icon('star'), book.levels[x.ex.level].title), title('pencil', x.ex.prompt), renderExercise(x.ex, {
+    if (x.type === 'exercise') return [h('p', { class: 'lvl ' + x.ex.level }, icon('star'), book.levels[x.ex.level].title), title('pencil', rich(x.ex.prompt, L.arabic)), renderExercise(x.ex, {
       ui, arabic: L.arabic, isDone: !!P.done[x.ex.id], saved: P.text[x.ex.id], saveText: v => { P.text[x.ex.id] = v; store.save(); },
       done: () => { P.done[x.ex.id] = true; if (doneAll(x.ex.level)) P.done['star-' + x.ex.level] = true; store.save(); next.classList.add('pulse'); }
     })];
-    if (x.type === 'homework') { const w = L.homework; return [title('house', w.title), h('section', { class: 'hw' }, w.image && image(w.image, '', true), h('p', { class: 'hwt' }, rich(w.text, L.arabic)), h('p', { class: 'help' }, ui.homeworkHelp),
+    if (x.type === 'homework') { const w = L.homework; return [title('house', w.title), h('section', { class: 'hw' }, w.image && image(w.image, '', true), h('p', { class: 'hwt' }, rich(w.text, L.arabic)), w.link && link(w.link, { class: 'btn line' }, icon('star'), h('span', {}, ui.toStars)), h('p', { class: 'help' }, ui.homeworkHelp),
       h('div', { class: 'hstars' }, Array.from({ length: w.circles }, (_, k) => h('button', { type: 'button', 'aria-pressed': !!P.hw[k], 'aria-label': `${ui.homeworkStar} ${ar(k + 1)}`, onclick: e => { P.hw = Array.from({ length: w.circles }, (_, q) => !!P.hw[q]); P.hw[k] = !P.hw[k]; e.currentTarget.setAttribute('aria-pressed', P.hw[k]); store.save(); } }, icon('star')))))]; }
     const ok = doneAll(lv), nx = book.lessons.find(q => q.id > m.id && q.file);
     P.read = true; P.step = 0; store.save();
@@ -198,12 +208,12 @@ async function route(first) {
   let out; const s = hash.match(/^section-([1-3])$/), l = hash.match(/^lesson-(\d{1,2})(?:-(small|big))?$/);
   try {
     const m = l && book.lessons.find(x => x.id === +l[1] && x.file);
-    if (m && !store.profile()) { app.replaceChildren(...home()); profileDialog(() => route()); return; }
-    out = m ? await lessonView(m, l[2], id) : s ? section(+s[1]) : home();
+    if ((m || ['stars', 'memorize', 'exam', 'certificate'].includes(hash)) && !store.profile()) { app.replaceChildren(...home()); profileDialog(() => route()); return; }
+    out = m ? await lessonView(m, l[2], id) : s ? section(+s[1]) : PAGES[hash] ? await PAGES[hash]() : home();
   } catch (e) { console.error(e); out = failure(() => route()); }
   if (!out || id !== view) return;
   app.replaceChildren(...out); scrollTo(0, 0);
-  const h1 = app.querySelector('h1'); document.title = hash && h1 && s + l !== 'nullnull' ? `${h1.textContent} · ${book.title}` : book.title;
+  const h1 = app.querySelector('h1'); document.title = h1 && hash && hash !== 'home' ? `${h1.textContent} · ${book.title}` : book.title;
   if (first !== true) h1?.focus({ preventScroll: true });
 }
 const failure = retry => [h('main', { id: 'main', class: 'boot' }, h('h1', { tabindex: -1 }, ui?.loadError || 'ناوەڕۆکەکە نەکرایەوە. پەیوەندی ئینتەرنێت بپشکنە و دووبارە هەوڵ بدەوە.'), btn(ui?.retry || 'دووبارە هەوڵ بدەوە', retry, 'green'))];
@@ -211,6 +221,7 @@ const failure = retry => [h('main', { id: 'main', class: 'boot' }, h('h1', { tab
 async function boot() {
   try { [book, ui] = await Promise.all([getJSON('content/book.json'), getJSON('content/ui.json')]); }
   catch (e) { console.error(e); app.replaceChildren(...failure(() => location.reload())); return; }
+  setup({ book, ui, header, link, go, route, getJSON, BLOCK });
   applyScale(); await route(true);
 }
 addEventListener('hashchange', e => { if (location.hash === '#main') { document.querySelector('main h1')?.focus(); history.replaceState(null, '', e.oldURL); return; } route(); });

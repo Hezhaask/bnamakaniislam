@@ -2,7 +2,9 @@
 export function h(tag, props = {}, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(props)) {
-    if (v == null || v === false) continue;
+    if (v == null) continue;
+    if (k.startsWith('aria-')) { el.setAttribute(k, String(v)); continue; } // aria-pressed="false" یش پێویستە بنووسرێت
+    if (v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
     else if (k === 'style') el.style.cssText = v;

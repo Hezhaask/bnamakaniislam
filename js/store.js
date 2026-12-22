@@ -2,6 +2,7 @@
 const KEY = 'sunna-basics-v1';
 export const MAX_PROFILES = 40;
 export const MAX_NAME = 40;
+const MAX_WEEKS = 12;
 const fresh = () => ({ v: 1, current: null, scale: 0, profiles: [] });
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const level = x => x === 'big' ? 'big' : 'small';
@@ -13,6 +14,13 @@ function cleanLesson(l) {
   if (Array.isArray(l.hw)) o.hw = l.hw.map(Boolean);
   return o;
 }
+const flags = (o, re) => { const r = {}; if (isObj(o)) for (const k in o) if (o[k] === true && re.test(k)) r[k] = true; return r; };
+function cleanExtra(p) {
+  const weeks = {}, e = isObj(p.exam) ? p.exam : null;
+  if (isObj(p.weeks)) for (const k of Object.keys(p.weeks).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-MAX_WEEKS)) weeks[k] = flags(p.weeks[k], /^(\d-\d|seen)$/);
+  const ok = e && Number.isInteger(e.score) && e.score >= 0 && e.score <= 20 && Number.isInteger(e.best) && e.best >= e.score && e.best <= 20;
+  return { weeks, mem: flags(p.mem, /^[sz]\d{1,2}$/), exam: ok ? { score: e.score, best: e.best, date: String(e.date || '').slice(0, 10) } : null, year: typeof p.year === 'string' ? p.year.slice(0, 20) : '' };
+}
 function clean(d) {
   const s = fresh();
   if (!isObj(d) || d.v !== 1) return s;
@@ -21,7 +29,7 @@ function clean(d) {
     if (!isObj(p) || typeof p.id !== 'string' || typeof p.name !== 'string' || !p.name.trim()) continue;
     const lessons = {};
     if (isObj(p.lessons)) for (const k in p.lessons) if (/^\d+$/.test(k) && isObj(p.lessons[k])) lessons[k] = cleanLesson(p.lessons[k]);
-    s.profiles.push({ id: p.id, name: p.name.trim().slice(0, MAX_NAME), level: level(p.level), last: Number.isInteger(p.last) ? p.last : null, lessons });
+    s.profiles.push({ id: p.id, name: p.name.trim().slice(0, MAX_NAME), level: level(p.level), last: Number.isInteger(p.last) ? p.last : null, lessons, ...cleanExtra(p) });
   }
   s.current = s.profiles.some(p => p.id === d.current) ? d.current : s.profiles[0]?.id ?? null;
   return s;
@@ -48,7 +56,7 @@ export function addProfile(name, lv) {
   if (state.profiles.some(p => p.name === name)) return 'profileExists';
   if (state.profiles.length >= MAX_PROFILES) return 'profileFull';
   const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-  state.profiles.push({ id, name, level: level(lv), last: null, lessons: {} });
+  state.profiles.push({ id, name, level: level(lv), last: null, lessons: {}, ...cleanExtra({}) });
   state.current = id; save();
   return null;
 }
@@ -58,3 +66,12 @@ export function lesson(id) {
   if (!p) return cleanLesson({});
   return p.lessons[id] ||= cleanLesson({});
 }
+export function week(key) {
+  const p = profile(); if (!p) return {};
+  p.weeks[key] ||= {};
+  for (const k of Object.keys(p.weeks).sort().slice(0, -MAX_WEEKS)) delete p.weeks[k];
+  return p.weeks[key] || {};
+}
+export function setExam(score, date) { const p = profile(); if (p) { p.exam = { score, best: Math.max(score, p.exam?.best || 0), date }; save(); } }
+export function resetProfile(id) { const p = state.profiles.find(x => x.id === id); if (p) { Object.assign(p, { last: null, lessons: {} }, cleanExtra({})); save(); } }
+export function removeProfile(id) { state.profiles = state.profiles.filter(p => p.id !== id); if (state.current === id) state.current = state.profiles[0]?.id ?? null; save(); }
