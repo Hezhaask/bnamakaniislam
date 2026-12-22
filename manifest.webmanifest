@@ -1,0 +1,18 @@
+{
+  "id": "./",
+  "name": "بنەماکانی ئیسلام",
+  "short_name": "بنەماکانی ئیسلام",
+  "description": "وانەکانی کتێبی بنەماکانی ئیسلام بۆ کچانی ٦–١٢ ساڵ",
+  "lang": "ckb",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8F6EF",
+  "theme_color": "#F8F6EF",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
