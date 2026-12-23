@@ -1,13 +1,14 @@
 // پەڕەکانی تر: خشتەی ئەستێرە، ئەزبەرکردن، تاقیکردنەوە، بڕوانامە، دایک و باوک
 import { h, ar, say, image, icon, btn, rich, dialog } from './ui.js';
 import * as store from './store.js';
+import { sparkle } from './sound.js';
+import { earned, newBadges, friend, reportView, backupBox } from './report.js';
 
 let book, ui, header, link, go, route, getJSON, BLOCK;
 export const setup = x => { ({ book, ui, header, link, go, route, getJSON, BLOCK } = x); };
 const cache = {};
 const load = async n => cache[n] ||= await getJSON(`content/${n}.json`);
-const back = () => ({ to: 'home', label: ui.home });
-const page = (cls, title, sub, ...body) => [header(back()), h('main', { id: 'main', class: cls }, h('div', { class: 'wrap body' }, h('h1', { tabindex: -1 }, title), sub && h('p', { class: 'help' }, sub), ...body))];
+const page = (cls, title, sub, ...body) => [header(), h('main', { id: 'main', class: cls }, h('div', { class: 'wrap body' }, h('h1', { tabindex: -1 }, title), sub && h('p', { class: 'help' }, sub), ...body))];
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const showDate = s => { const [y, m, d] = s.split('-'); return ar(`${+d}/${+m}/${y}`); };
 
@@ -19,7 +20,7 @@ async function stars() {
   const paint = focus => {
     const key = iso(saturday(shift)), W = store.week(key), n = () => Object.keys(W).filter(k => k !== 'seen').length;
     const total = h('b', {}, ar(n()));
-    const toggle = (t, d) => { const k = `${t}-${d}`; if (W[k]) delete W[k]; else W[k] = true; store.save(); paint(`[data-k="${k}"]`); };
+    const toggle = (t, d) => { const k = `${t}-${d}`; if (W[k]) delete W[k]; else W[k] = true; store.save(); paint(`[data-k="${k}"]`); if (W[k]) sparkle(box.querySelector(`[data-k="${k}"]`)); };
     const cell = (t, d, big) => h('button', { type: 'button', class: big ? 'scell big' : 'scell', 'data-k': big ? `${t}-${d}` : null, 'aria-pressed': !!W[`${t}-${d}`], 'aria-label': `${T.tasks[t]}، ${T.days[d]}`, onclick: () => toggle(t, d) }, icon('star'));
     box.replaceChildren(
       h('div', { class: 'wnav' }, btn(ui.prevWeek, () => { shift--; paint(); }, 'line', 'right'), h('p', {}, h('b', {}, shift ? `${ui.weekOf} ${showDate(key)}` : ui.thisWeek), h('span', { class: 'cnt' }, icon('star', 'on'), total)), btn(ui.nextWeek, () => { shift++; paint(); }, 'line', 'left', true)),
@@ -75,11 +76,11 @@ async function exam() {
   }
   function finish() {
     const wrong = Q.filter((q, k) => run.a[k] !== q.answer), n = Q.length - wrong.length, g = gradeOf(X, n);
-    store.setExam(n, iso(new Date())); run = null;
-    box.replaceChildren(h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, icon('star', 'on')), h('h2', { tabindex: -1 }, g.label), h('p', { class: 'big' }, `${ui.score} ${ar(n)} ${ui.of} ${ar(Q.length)}`), n < X.certificateMin && h('p', {}, ui.certNeed),
+    const had = earned(p); store.setExam(n, iso(new Date()), wrong.map(q => q.no)); run = null;
+    box.replaceChildren(h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, icon('star', 'on')), h('h2', { tabindex: -1 }, g.label), h('p', { class: 'big' }, `${ui.score} ${ar(n)} ${ui.of} ${ar(Q.length)}`), n < X.certificateMin && h('p', {}, ui.certNeed), friend(n >= X.certificateMin ? 'cheerExam' : 'cheerRetry', n), newBadges(p, had),
       h('div', { class: 'acts' }, n >= X.certificateMin && link('certificate', { class: 'btn amber' }, icon('star'), h('span', {}, ui.seeCert)), btn(ui.examAgain, intro, 'line'))),
       wrong.length > 0 && h('section', {}, h('h2', {}, ui.review), h('ul', { class: 'wrongs' }, wrong.map(q => h('li', {}, h('p', {}, `${ar(q.no)}. `, qText(q)), link(`lesson-${q.lesson}`, { class: 'btn line' }, `${ui.openLesson}: ${book.lessons[q.lesson - 1].title}`))))) || '');
-    scrollTo(0, 0); box.querySelector('h2').focus({ preventScroll: true }); say(`${g.label}. ${ar(n)} ${ui.of} ${ar(Q.length)}`);
+    sparkle(box.querySelector('.estars .on'), 150); scrollTo(0, 0); box.querySelector('h2').focus({ preventScroll: true }); say(`${g.label}. ${ar(n)} ${ui.of} ${ar(Q.length)}`);
   }
   if (run) ask(); else intro();
   return page('', X.title, null, box);
@@ -99,8 +100,8 @@ async function certificate() {
 }
 
 /* ---------- دایک و باوک ---------- */
-let open = false;
-addEventListener('hashchange', () => { if (!/^#(parents|growing-up)$/.test(location.hash)) open = false; });
+let open = false, reportId = null, note = '';
+addEventListener('hashchange', () => { if (!/^#(parents|growing-up|report)$/.test(location.hash)) open = false; });
 function gate(then) {
   let a, b; const q = h('b', { class: 'sum', dir: 'ltr' }), err = h('p', { class: 'err', role: 'alert' }), x = h('input', { type: 'text', inputmode: 'numeric', id: 'gate', maxlength: 4, autocomplete: 'off', 'aria-label': ui.gateText });
   const fresh = () => { a = 6 + Math.floor(Math.random() * 4); b = 12 + Math.floor(Math.random() * 7); q.textContent = `${ar(a)} × ${ar(b)} = ؟`; x.value = ''; };
@@ -121,15 +122,17 @@ async function parents() {
     for (const m of book.lessons) { const t = p.lessons[m.id]?.text; if (!t || !Object.keys(t).length) continue; const L = await getJSON(m.file); for (const e of L.exercises) if (t[e.id]?.some(Boolean)) out.push(h('li', {}, h('small', {}, m.title), h('b', {}, e.prompt), h('p', {}, t[e.id].filter(Boolean).join('، ')))); }
     dialog(`${ui.writing}: ${p.name}`, ui.close, out.length ? h('ul', { class: 'wrongs' }, out) : h('p', {}, ui.noWriting));
   };
+  const keep = backupBox(text => { note = text; route(); }); keep.msg.textContent = note; if (note) setTimeout(() => keep.msg.scrollIntoView({ block: 'center' }), 50); note = '';
   return page('', F.title, F.intro,
     h('ol', { class: 'points' }, F.tips.map((x, i) => { const [a, ...r] = x.split(':'); return h('li', {}, h('b', { 'aria-hidden': 'true' }, ar(i + 1)), h('span', {}, h('strong', {}, a + ':'), r.join(':'))); })),
     h('h2', {}, F.howTitle), h('p', {}, F.how),
     F.showGrowingUp && link('growing-up', { class: 'btn green' }, h('span', {}, F.growingUpTitle), icon('left')),
     h('h2', {}, ui.childProgress), store.profiles().length ? h('ul', { class: 'kids' }, store.profiles().map(p => {
       const ls = Object.values(p.lessons), st = ls.reduce((n, l) => n + ['small', 'big'].filter(k => l.done['star-' + k]).length, 0);
-      return h('li', {}, h('div', {}, h('b', {}, p.name), h('small', {}, book.levels[p.level].title), h('p', {}, `${ar(ls.filter(l => l.read).length)} ${ui.of} ${ar(29)} ${ui.lessons} · ${ar(st)} ${ui.stars}${p.exam ? ` · ${ui.exam}: ${ar(p.exam.best)} ${ui.of} ${ar(20)}` : ''}`)),
-        h('div', { class: 'acts' }, btn(ui.writing, () => written(p), 'line'), btn(ui.reset, () => confirmBox(ui.resetAsk.replace('{n}', p.name), () => store.resetProfile(p.id)), 'line'), btn(ui.remove, () => confirmBox(ui.removeAsk.replace('{n}', p.name), () => store.removeProfile(p.id)), 'line')));
+      return h('li', {}, h('div', {}, h('b', {}, p.name), h('small', {}, book.levels[p.level].title), h('p', {}, `${ar(ls.filter(l => l.read && (l.done['star-small'] || l.done['star-big'])).length)} ${ui.of} ${ar(29)} ${ui.lessons} · ${ar(st)} ${ui.stars}${p.exam ? ` · ${ui.exam}: ${ar(p.exam.best)} ${ui.of} ${ar(20)}` : ''}`)),
+        h('div', { class: 'acts' }, btn(ui.report, () => { reportId = p.id; go('report'); }, 'green'), btn(ui.writing, () => written(p), 'line'), btn(ui.reset, () => confirmBox(ui.resetAsk.replace('{n}', p.name), () => store.resetProfile(p.id)), 'line'), btn(ui.remove, () => confirmBox(ui.removeAsk.replace('{n}', p.name), () => store.removeProfile(p.id)), 'line')));
     })) : h('p', {}, ui.noProfiles),
+    h('h2', {}, ui.backupTitle), keep.box,
     h('p', { class: 'help' }, ui.privacy), btn(ui.lock, () => { open = false; go('home'); }, 'line'));
 }
 async function growingUp() {
@@ -138,7 +141,12 @@ async function growingUp() {
   if (!open) return gate(() => route());
   const G = await getJSON(F.growingUpFile);
   const out = page('', G.title, null, h('div', { class: 'holy' }, h('p', {}, G.forParents)), h('div', { class: 'blocks grow' }, BLOCK.image(G.image), G.sections.map(s => h('section', { class: 'blocks' }, h('h2', {}, s.title), s.blocks.map(b => BLOCK[b.type](b, []))))));
-  out[0] = header({ to: 'parents', label: ui.parents });
   return out;
 }
-export const PAGES = { stars, memorize, exam, certificate, parents, 'growing-up': growingUp };
+async function report() {
+  if (!open) return gate(() => route());
+  const p = store.profiles().find(x => x.id === reportId) || store.profile();
+  if (!p) return parents();
+  return page('reppage', ui.reportTitle, ui.reportText, h('div', { class: 'acts noprint' }, btn(ui.printPdf, () => print(), 'amber'), link('parents', { class: 'btn line' }, ui.parents)), await reportView(p));
+}
+export const PAGES = { report, stars, memorize, exam, certificate, parents, 'growing-up': growingUp };

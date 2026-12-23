@@ -2,32 +2,36 @@
 const KEY = 'sunna-basics-v1';
 export const MAX_PROFILES = 40;
 export const MAX_NAME = 40;
-export const SIZE = { min: 70, max: 180, step: 10 };
+export const SIZE = { min: 80, max: 160, step: 10 }; // تەنها قەبارەی دەق
 const MAX_WEEKS = 12;
-const fresh = () => ({ v: 1, current: null, size: 100, board: 'auto', calm: false, profiles: [] });
+const MAX_DAYS = 90;
+const fresh = () => ({ v: 1, current: null, size: 100, board: 'auto', calm: false, theme: 'light', sound: true, friend: true, profiles: [] });
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const level = x => x === 'big' ? 'big' : 'small';
 
 function cleanLesson(l) {
-  const o = { step: Number.isInteger(l.step) && l.step >= 0 ? l.step : 0, read: l.read === true, done: {}, text: {}, hw: [] };
+  const o = { step: Number.isInteger(l.step) && l.step >= 0 ? l.step : 0, read: l.read === true, done: {}, text: {}, hw: [], miss: {} };
   if (isObj(l.done)) for (const k in l.done) if (l.done[k] === true) o.done[k] = true;
   if (isObj(l.text)) for (const k in l.text) if (Array.isArray(l.text[k])) o.text[k] = l.text[k].map(x => String(x).slice(0, 300));
+  if (isObj(l.miss)) for (const k in l.miss) if (/^q\d+$/.test(k) && Number.isInteger(l.miss[k]) && l.miss[k] > 0) o.miss[k] = Math.min(l.miss[k], 99);
   if (Array.isArray(l.hw)) o.hw = l.hw.map(Boolean);
   return o;
 }
 const flags = (o, re) => { const r = {}; if (isObj(o)) for (const k in o) if (o[k] === true && re.test(k)) r[k] = true; return r; };
 function cleanExtra(p) {
-  const weeks = {}, e = isObj(p.exam) ? p.exam : null;
+  const weeks = {}, days = {}, e = isObj(p.exam) ? p.exam : null;
   if (isObj(p.weeks)) for (const k of Object.keys(p.weeks).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-MAX_WEEKS)) weeks[k] = flags(p.weeks[k], /^(\d-\d|seen)$/);
+  if (isObj(p.days)) for (const k of Object.keys(p.days).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-MAX_DAYS)) if (Number.isInteger(p.days[k]) && p.days[k] > 0) days[k] = Math.min(p.days[k], 999);
   const ok = e && Number.isInteger(e.score) && e.score >= 0 && e.score <= 20 && Number.isInteger(e.best) && e.best >= e.score && e.best <= 20;
-  return { weeks, mem: flags(p.mem, /^[sz]\d{1,2}$/), exam: ok ? { score: e.score, best: e.best, date: String(e.date || '').slice(0, 10) } : null, year: typeof p.year === 'string' ? p.year.slice(0, 20) : '' };
+  return { weeks, days, mem: flags(p.mem, /^[sz]\d{1,2}$/), exam: ok ? { score: e.score, best: e.best, date: String(e.date || '').slice(0, 10), wrong: Array.isArray(e.wrong) ? e.wrong.filter(n => Number.isInteger(n) && n > 0 && n <= 20) : [] } : null, year: typeof p.year === 'string' ? p.year.slice(0, 20) : '' };
 }
 function clean(d) {
   const s = fresh();
   if (!isObj(d) || d.v !== 1) return s;
-  if (Number.isInteger(d.size) && d.size >= SIZE.min && d.size <= SIZE.max) s.size = d.size;
+  if (Number.isInteger(d.size)) s.size = Math.min(SIZE.max, Math.max(SIZE.min, d.size));
   else if ([1, 2].includes(d.scale)) s.size = d.scale === 1 ? 120 : 140; // وەشانی کۆن
   s.board = ['on', 'off'].includes(d.board) ? d.board : 'auto'; s.calm = d.calm === true;
+  s.theme = d.theme === 'dark' ? 'dark' : 'light'; s.sound = d.sound !== false; s.friend = d.friend !== false;
   for (const p of Array.isArray(d.profiles) ? d.profiles.slice(0, MAX_PROFILES) : []) {
     if (!isObj(p) || typeof p.id !== 'string' || typeof p.name !== 'string' || !p.name.trim()) continue;
     const lessons = {};
@@ -49,8 +53,8 @@ addEventListener('storage', e => { if (e.key === KEY) try { state = clean(JSON.p
 
 export const profiles = () => state.profiles;
 export const profile = () => state.profiles.find(p => p.id === state.current) || null;
-export const settings = () => ({ size: state.size, board: state.board, calm: state.calm });
-export const setSetting = (k, v) => { if (['size', 'board', 'calm'].includes(k)) { state[k] = v; save(); } };
+export const settings = () => ({ size: state.size, board: state.board, calm: state.calm, theme: state.theme, sound: state.sound, friend: state.friend });
+export const setSetting = (k, v) => { if (['size', 'board', 'calm', 'theme', 'sound', 'friend'].includes(k)) { state[k] = v; save(); } };
 export const select = id => { state.current = id; save(); };
 export const setLevel = l => { const p = profile(); if (p) { p.level = level(l); save(); } };
 export function addProfile(name, lv) {
@@ -75,6 +79,51 @@ export function week(key) {
   for (const k of Object.keys(p.weeks).sort().slice(0, -MAX_WEEKS)) delete p.weeks[k];
   return p.weeks[key] || {};
 }
-export function setExam(score, date) { const p = profile(); if (p) { p.exam = { score, best: Math.max(score, p.exam?.best || 0), date }; save(); } }
+export function setExam(score, date, wrong = []) { const p = profile(); if (p) { p.exam = { score, best: Math.max(score, p.exam?.best || 0), date, wrong }; save(); } }
 export function resetProfile(id) { const p = state.profiles.find(x => x.id === id); if (p) { Object.assign(p, { last: null, lessons: {} }, cleanExtra({})); save(); } }
 export function removeProfile(id) { state.profiles = state.profiles.filter(p => p.id !== id); if (state.current === id) state.current = state.profiles[0]?.id ?? null; save(); }
+
+// چالاکیی ڕۆژانە: چەند ڕاهێنان لەو ڕۆژەدا تەواو کراوە
+export function countDay(key) {
+  const p = profile(); if (!p) return;
+  p.days[key] = (p.days[key] || 0) + 1;
+  for (const k of Object.keys(p.days).sort().slice(0, -MAX_DAYS)) delete p.days[k];
+  save();
+}
+
+/* ---------- پاشەکەوت و گەڕاندنەوە ---------- */
+const APP = 'bnamakaniislam';
+export const backup = () => ({ app: APP, backup: 1, date: new Date().toISOString(), data: { v: 1, profiles: state.profiles } });
+export function readBackup(x) { // فایلی نەناسراو یان بەتاڵ: null
+  if (!isObj(x) || x.app !== APP || x.backup !== 1) return null;
+  const list = clean(x.data).profiles;
+  return list.length ? list : null;
+}
+// هیچ پێشکەوتنێکی ئێستا ناسڕێتەوە: هەردووکیان پێکەوە کۆدەکرێنەوە.
+function mergeProfile(a, b) {
+  for (const id in b.lessons) {
+    const y = b.lessons[id], x = a.lessons[id] ||= cleanLesson({});
+    x.step ||= y.step; x.read ||= y.read; x.done = { ...y.done, ...x.done }; x.text = { ...y.text, ...x.text }; x.miss = { ...y.miss, ...x.miss };
+    x.hw = Array.from({ length: Math.max(x.hw.length, y.hw.length) }, (_, i) => !!(x.hw[i] || y.hw[i]));
+  }
+  for (const k in b.weeks) a.weeks[k] = { ...b.weeks[k], ...a.weeks[k] };
+  for (const k in b.days) a.days[k] = Math.max(a.days[k] || 0, b.days[k]);
+  a.mem = { ...b.mem, ...a.mem }; a.year ||= b.year; a.last ??= b.last;
+  if (b.exam) { const n = a.exam && a.exam.date >= b.exam.date ? a.exam : b.exam; a.exam = { ...n, best: Math.max(a.exam?.best || 0, b.exam.best) }; }
+}
+const untouched = p => !p.exam && ![p.days, p.mem, ...Object.values(p.weeks)].some(o => Object.keys(o).length) && !Object.values(p.lessons).some(l => l.read || Object.keys(l.done).length || Object.keys(l.text).length);
+export function restore(list) {
+  let skipped = 0;
+  for (const b of list) {
+    const a = state.profiles.find(p => p.id === b.id);
+    if (a) { mergeProfile(a, b); continue; }
+    const blank = state.profiles.find(p => p.name === b.name && untouched(p)); // هەمان ناو، بەڵام هێشتا بەتاڵ
+    if (blank) { const was = state.current === blank.id; Object.assign(blank, b); if (was) state.current = b.id; continue; }
+    if (state.profiles.length >= MAX_PROFILES) { skipped++; continue; }
+    let name = b.name, n = 2; // دوو منداڵی هاوناو لەگەڵ یەک تێکەڵ ناکرێن
+    while (state.profiles.some(p => p.name === name)) name = `${b.name.slice(0, MAX_NAME - 5)} (${String(n++).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d])})`;
+    state.profiles.push({ ...b, name });
+  }
+  state.current ||= state.profiles[0]?.id ?? null; state = clean(state); save();
+  return { skipped };
+}

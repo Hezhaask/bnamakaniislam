@@ -3,6 +3,8 @@ import * as store from './store.js';
 import { renderExercise } from './exercises.js';
 import { PAGES, setup } from './pages.js';
 import { apply, openSettings, fullButton, watchFull, fit, shrink } from './settings.js';
+import { sparkle } from './sound.js';
+import { setupReport, earned, newBadges, badgeList, friend } from './report.js';
 
 const app = document.getElementById('app');
 let book, ui, query = '', view = 0;
@@ -27,14 +29,13 @@ const nextUp = () => {
 const bar = (v, max, label) => h('div', { class: 'bar', role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': v }, h('i', { style: `width:${v / max * 100}%` }));
 
 /* ---------- سەرپەڕە و دیالۆگەکان ---------- */
-function header(back) {
-  const p = store.profile();
+// سێ دوگمە: پەڕەی سەرەکی، پڕ شاشە، ڕێکخستن. هەموو شتەکانی تر لە ناو ڕێکخستندان.
+function header(isHome) {
   return h('header', { class: 'top' }, h('div', { class: 'wrap' },
-    back ? link(back.to, { class: 'back' }, icon('right'), h('span', {}, back.label))
-      : h('img', { class: 'logo', src: 'images/logo.webp', width: 640, height: 211, alt: book.publisher }),
+    h('img', { class: 'logo', src: 'images/logo.webp', width: 640, height: 211, alt: book.publisher }),
     h('div', { class: 'tools' },
-      h('button', { type: 'button', class: 'who', 'aria-label': `${ui.profileTitle} ${p ? p.name : ''}`, onclick: () => profileDialog() }, icon('person'), h('span', {}, p ? p.name : ui.profileShort)),
-      fullButton(ui), iconBtn(ui.settingsTitle, 'gear', () => openSettings(ui)))));
+      isHome !== true && link('home', { class: 'ibtn', 'aria-label': ui.home, title: ui.home }, icon('house')),
+      fullButton(ui), iconBtn(ui.settingsTitle, 'gear', () => openSettings(ui, () => profileDialog())))));
 }
 const levelRadios = cur => h('fieldset', { class: 'levels' }, h('legend', {}, ui.profileLevel), ['small', 'big'].map(l => h('label', {},
   h('input', { type: 'radio', name: 'level', value: l, checked: l === cur }), h('span', {}, h('b', {}, book.levels[l].title), h('small', {}, book.levels[l].ages)))));
@@ -79,7 +80,7 @@ function home() {
     results.replaceChildren(h('h2', {}, ui.results), hit.length ? h('ul', { class: 'list' }, hit.map(m => lessonItem(m, true))) : h('p', {}, ui.noResult));
     say(hit.length ? `${ar(hit.length)} ${ui.lesson}` : ui.noResult);
   }
-  rest.append(
+  rest.append(...[
     h('h2', {}, ui.sections),
     h('div', { class: 'secs' }, book.sections.map(s => {
       const ls = book.lessons.filter(m => m.section === s.id), x = totals(ls);
@@ -87,13 +88,14 @@ function home() {
     })),
     h('h2', {}, ui.more),
     h('div', { class: 'tiles' }, [['stars', 'star', book.starsTitle, ui.starsShort], ['memorize', 'quran', book.memorizeTitle, ui.memShort], ['exam', 'pencil', book.examTitle, ui.examShort], ['parents', 'person', ui.parents, ui.parentsShort]].map(([to, ic, a, b]) => link(to, { class: 'tile' }, icon(ic), h('span', {}, h('b', {}, a), h('small', {}, b))))),
+    p && h('h2', {}, ui.badges), p && badgeList(p),
     h('h2', {}, book.peopleTitle), h('div', { class: 'family' }, image({ ...book.family, alt: '' })),
     h('ul', { class: 'people' }, book.people.map(x => h('li', {}, image({ ...x.image, alt: '' }), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))),
-    h('footer', { class: 'foot' }, h('b', {}, book.publisher), h('p', {}, book.preparedBy), h('p', {}, book.quranNote)));
+    h('footer', { class: 'foot' }, h('b', {}, book.publisher), h('p', {}, book.preparedBy), h('p', {}, book.quranNote))].filter(Boolean));
   find();
-  return [header(), h('main', { id: 'main' },
+  return [header(true), h('main', { id: 'main' },
     h('section', { class: 'hero' }, h('div', { class: 'pic' }, image(book.cover, '', true)),
-      h('div', { class: 'say' }, h('h1', { tabindex: -1 }, book.title), h('p', {}, book.ages),
+      h('div', { class: 'say' }, h('h1', { tabindex: -1 }, book.title), h('p', {}, p ? `${ui.hello} ${p.name}` : book.ages),
         up ? h('button', { type: 'button', class: 'btn amber big', onclick: () => p ? begin() : profileDialog(begin) }, h('span', {}, p?.last ? ui.resume : ui.start), icon('left')) : link('exam', { class: 'btn amber big' }, h('span', {}, book.examTitle), icon('left')), !up && h('p', { class: 'at' }, ui.allDone),
         p?.last && up && h('p', { class: 'at' }, `${ui.resumeAt} ${up.title}`),
         h('div', { class: 'prog' }, h('div', {}, h('span', {}, `${ar(t.done)} ${ui.of} ${ar(book.lessons.length)} ${ui.lessons}`), h('span', { class: 'cnt' }, icon('star', 'on'), ar(t.stars))), bar(t.done, book.lessons.length, ui.progress)))),
@@ -101,7 +103,7 @@ function home() {
 }
 function section(id) {
   const s = book.sections[id - 1], ls = book.lessons.filter(m => m.section === id), t = totals(ls);
-  return [header({ to: 'home', label: ui.home }), h('main', { id: 'main' },
+  return [header(), h('main', { id: 'main' },
     h('section', { class: 'shead', style: `--c:${s.color}` }, h('div', { class: 'wrap' }, h('span', { class: 'medal' }, image({ ...s.icon, alt: '' }, '', true)), h('div', {}, h('p', {}, s.label), h('h1', { tabindex: -1 }, s.title), h('p', {}, `${ar(t.done)} ${ui.of} ${ar(ls.length)} ${ui.lessons}`)))),
     h('div', { class: 'wrap body' }, h('ul', { class: 'list' }, ls.map(m => lessonItem(m)))))];
 }
@@ -149,6 +151,7 @@ async function lessonView(m, forced, id) {
   const todo = () => { const k = exs.findIndex(e => !P.done[e.id]); return firstEx + Math.max(k, 0); };
   let i = forced ? todo() : Math.min(P.step, steps.length - 1);
   if (!forced && i === steps.length - 1) i = 0;
+  const had = earned(store.profile());
   const prof = store.profile(); if (prof) { prof.last = m.id; store.save(); }
 
   // وێنەکانی وانەکە پێشوەختە بار دەکرێن، تا هەنگاوەکان بێ چاوەڕوانی بکرێنەوە
@@ -161,17 +164,22 @@ async function lessonView(m, forced, id) {
 
   const title = (ic, t, part) => h('h1', { tabindex: -1, class: 'stitle' }, icon(ic), h('span', {}, t), part && h('small', {}, part));
   function body(x) {
-    if (x.type === 'goal') return [h('div', { class: 'cover', style: `--c:${s.color}` }, h('span', { class: 'num' }, ar(m.number)), h('div', {}, h('p', {}, s.title), h('h1', { tabindex: -1 }, m.title))), h('section', { class: 'goals' }, h('h2', {}, icon('target'), x.title), h('ul', {}, x.goals.map(g => h('li', {}, icon('check'), h('span', {}, rich(g, L.arabic)))))), sound];
+    if (x.type === 'goal') return [h('div', { class: 'cover', style: `--c:${s.color}` }, h('span', { class: 'num' }, ar(m.number)), h('div', {}, link(`section-${s.id}`, { class: 'csec' }, s.title), h('h1', { tabindex: -1 }, m.title))), h('section', { class: 'goals' }, h('h2', {}, icon('target'), x.title), h('ul', {}, x.goals.map(g => h('li', {}, icon('check'), h('span', {}, rich(g, L.arabic)))))), sound];
     if (x.type === 'content') return [title(x.icon, x.title, x.part), h('div', { class: 'blocks' + (x.blocks.some(b => b.type === 'image') ? ' side' : '') }, x.blocks.map(b => BLOCK[b.type]?.(b, L.arabic)))];
-    if (x.type === 'exercise') return [h('p', { class: 'lvl ' + x.ex.level }, icon('star'), book.levels[x.ex.level].title), title('pencil', rich(x.ex.prompt, L.arabic)), renderExercise(x.ex, {
+    if (x.type === 'exercise') { let miss = 0, counted = false; return [h('p', { class: 'lvl ' + x.ex.level }, icon('star'), book.levels[x.ex.level].title), title('pencil', rich(x.ex.prompt, L.arabic)), renderExercise(x.ex, {
       ui, arabic: L.arabic, isDone: !!P.done[x.ex.id], saved: P.text[x.ex.id], saveText: v => { P.text[x.ex.id] = v; store.save(); },
-      done: () => { P.done[x.ex.id] = true; if (doneAll(x.ex.level)) P.done['star-' + x.ex.level] = true; store.save(); next.classList.add('pulse'); }
-    })];
+      miss: () => { P.miss[x.ex.id] = ++miss; store.save(); }, // هەوڵە هەڵەکانی دواین جار، بۆ ڕاپۆرتی دایک و باوک
+      done: () => {
+        if (!miss) delete P.miss[x.ex.id]; miss = 0;
+        if (!counted) { counted = true; const d = new Date(); store.countDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
+        P.done[x.ex.id] = true; if (doneAll(x.ex.level)) P.done['star-' + x.ex.level] = true; store.save(); next.classList.add('pulse');
+      }
+    })]; }
     if (x.type === 'homework') { const w = L.homework; return [title('house', w.title), h('section', { class: 'hw' }, w.image && image(w.image, '', true), h('p', { class: 'hwt' }, rich(w.text, L.arabic)), w.link && link(w.link, { class: 'btn line' }, icon('star'), h('span', {}, ui.toStars)), h('p', { class: 'help' }, ui.homeworkHelp),
-      h('div', { class: 'hstars' }, Array.from({ length: w.circles }, (_, k) => h('button', { type: 'button', 'aria-pressed': !!P.hw[k], 'aria-label': `${ui.homeworkStar} ${ar(k + 1)}`, onclick: e => { P.hw = Array.from({ length: w.circles }, (_, q) => !!P.hw[q]); P.hw[k] = !P.hw[k]; e.currentTarget.setAttribute('aria-pressed', P.hw[k]); store.save(); } }, icon('star')))))]; }
+      h('div', { class: 'hstars' }, Array.from({ length: w.circles }, (_, k) => h('button', { type: 'button', 'aria-pressed': !!P.hw[k], 'aria-label': `${ui.homeworkStar} ${ar(k + 1)}`, onclick: e => { P.hw = Array.from({ length: w.circles }, (_, q) => !!P.hw[q]); P.hw[k] = !P.hw[k]; e.currentTarget.setAttribute('aria-pressed', P.hw[k]); store.save(); if (P.hw[k]) sparkle(e.currentTarget); } }, icon('star')))))]; }
     const ok = doneAll(lv), nx = book.lessons.find(q => q.id > m.id && q.file);
     P.read = true; P.step = 0; store.save();
-    return [h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, ['small', 'big'].map(l => icon('star', doneAll(l) ? 'on' : ''))), h('h1', { tabindex: -1 }, ok ? ui.wonTitle : ui.almostTitle), h('p', {}, ok ? m.title : ui.almostText),
+    return [h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, ['small', 'big'].map(l => icon('star', doneAll(l) ? 'on' : ''))), h('h1', { tabindex: -1 }, ok ? ui.wonTitle : ui.almostTitle), h('p', {}, ok ? m.title : ui.almostText), friend(ok ? 'cheerWon' : 'cheerAlmost', m.id), newBadges(store.profile(), had),
       h('div', { class: 'acts' }, !ok && btn(ui.toExercises, () => { i = todo(); show(); }, 'amber', 'pencil'),
         ok && nx && link(`lesson-${nx.id}`, { class: 'btn amber' }, h('span', {}, `${ui.nextLesson}: ${nx.title}`), icon('left')),
         link(`section-${s.id}`, { class: 'btn line' }, ui.backSection)),
@@ -185,13 +193,14 @@ async function lessonView(m, forced, id) {
     track.setAttribute('aria-valuenow', i + 1); track.setAttribute('aria-label', `${ui.step} ${ar(i + 1)} ${ui.of} ${ar(steps.length)}`);
     prev.disabled = i === 0; next.hidden = x.type === 'end'; next.classList.remove('pulse');
     next.firstChild.textContent = i === steps.length - 2 ? ui.finish : ui.next;
+    if (x.type === 'end') stage.querySelectorAll('.estars .on').forEach((s, k) => sparkle(s, 150 + k * 350));
     fit(); scrollTo(0, 0); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
   }
   const move = d => { if (steps[i + d]) { i += d; show(); } };
   keys = e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowLeft' && !next.hidden) move(1); if (e.key === 'ArrowRight') move(-1); };
   show(false);
   new ResizeObserver(shrink).observe(stage);
-  return [header({ to: `section-${s.id}`, label: s.title }), h('main', { id: 'main', class: 'player' }, track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
+  return [header(), h('main', { id: 'main', class: 'player' }, track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
 }
 let keys = null;
 addEventListener('keydown', e => keys?.(e));
@@ -216,6 +225,7 @@ const failure = retry => [h('main', { id: 'main', class: 'boot' }, h('h1', { tab
 async function boot() {
   try { [book, ui] = await Promise.all([getJSON('content/book.json'), getJSON('content/ui.json')]); }
   catch (e) { console.error(e); app.replaceChildren(...failure(() => location.reload())); return; }
+  setupReport({ book, ui, link, getJSON });
   setup({ book, ui, header, link, go, route, getJSON, BLOCK });
   apply(); await route(true);
 }

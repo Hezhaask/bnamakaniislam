@@ -7,6 +7,7 @@ function tell(fb, text, ok) {
   fb.replaceChildren(icon(ok ? 'star' : 'bulb'), h('span', {}, text)); say(text);
   fb.scrollIntoView({ block: 'nearest' });
 }
+const wrong = (c, fb) => { tell(fb, pick(c.ui.tryAgain)); c.miss?.(); };
 const nudge = el => { el.classList.remove('nudge'); void el.offsetWidth; el.classList.add('nudge'); };
 
 function truefalse(ex, c) {
@@ -16,7 +17,7 @@ function truefalse(ex, c) {
     const row = h('li', {}, h('p', { id: lab }, rich(it.text, arabic)));
     const mk = v => h('button', { type: 'button', class: 'pick', 'aria-describedby': lab, onclick: e => {
       if (row.dataset.ok) return;
-      if (v !== it.answer) { nudge(e.currentTarget); tell(fb, pick(ui.tryAgain)); return; }
+      if (v !== it.answer) { nudge(e.currentTarget); wrong(c, fb); return; }
       row.dataset.ok = '1'; if (ex.paint) row.classList.add(v ? 'pg' : 'pr'); row.querySelectorAll('button').forEach(b => { b.setAttribute('aria-disabled', 'true'); });
       e.currentTarget.classList.add('right'); e.currentTarget.setAttribute('aria-pressed', 'true');
       if (--left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
@@ -42,7 +43,7 @@ function match(ex, c) {
   const tryPair = () => {
     if (!a || !b) return;
     const [p, w] = [a, b]; a = b = null; setSel(null, pics.filter(x => !x.disabled)); setSel(null, words.filter(x => !x.disabled));
-    if (p.dataset.w !== w.dataset.w) { nudge(p); nudge(w); tell(fb, pick(ui.tryAgain)); return; }
+    if (p.dataset.w !== w.dataset.w) { nudge(p); nudge(w); wrong(c, fb); return; }
     p.disabled = w.disabled = true; p.classList.add('right'); w.classList.add('right'); links.push([p, w]); draw();
     if (--left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
   };
@@ -69,7 +70,7 @@ function fill(ex, c) {
   function judge() {
     const ok = (v, k) => ex.anyOrder ? ex.answers.includes(ex.bank[v]) : ex.bank[v] === ex.answers[k];
     const bad = val.map((v, k) => ok(v, k) ? -1 : k).filter(k => k >= 0);
-    if (bad.length) { bad.forEach(k => nudge(slots[k])); tell(fb, pick(ui.tryAgain)); setTimeout(() => { bad.forEach(k => { val[k] = null; }); paint(); }, 650); return; }
+    if (bad.length) { bad.forEach(k => nudge(slots[k])); wrong(c, fb); setTimeout(() => { bad.forEach(k => { val[k] = null; }); paint(); }, 650); return; }
     fin = true; slots.forEach(s => s.classList.add('right')); tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done();
   }
   paint();
@@ -119,7 +120,7 @@ function order(ex, c) {
   function judge() {
     const bad = slots.map((i, k) => ex.items[i].order === k + 1 ? -1 : k).filter(k => k >= 0);
     if (!bad.length) { fin = true; paint(); tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); return; }
-    bad.forEach(k => nudge(row.children[k])); tell(fb, pick(ui.tryAgain));
+    bad.forEach(k => nudge(row.children[k])); wrong(c, fb);
     setTimeout(() => { bad.forEach(k => { slots[k] = null; }); paint(); }, 900);
   }
   paint();
@@ -153,7 +154,7 @@ function choice(ex, c) {
   const { ui, done } = c, fb = feedback(); let fin = false;
   return [h('div', { class: 'opts' }, ex.options.map(o => h('button', { type: 'button', class: 'pick', onclick: e => {
     if (fin) return;
-    if (o !== ex.answer) { nudge(e.currentTarget); tell(fb, pick(ui.tryAgain)); return; }
+    if (o !== ex.answer) { nudge(e.currentTarget); wrong(c, fb); return; }
     fin = true; e.currentTarget.classList.add('right'); e.currentTarget.setAttribute('aria-pressed', 'true');
     e.currentTarget.parentNode.querySelectorAll('button').forEach(b => b.setAttribute('aria-disabled', 'true'));
     tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done();
@@ -166,7 +167,7 @@ function pickMany(ex, c) {
   paint();
   return [cnt, h('div', { class: 'opts' }, ex.options.map(o => h('button', { type: 'button', class: 'pick', 'aria-pressed': 'false', onclick: e => {
     const b = e.currentTarget; if (!left || b.classList.contains('right')) return;
-    if (!ex.answers.includes(o)) { nudge(b); tell(fb, pick(ui.tryAgain)); return; }
+    if (!ex.answers.includes(o)) { nudge(b); wrong(c, fb); return; }
     b.classList.add('right'); b.setAttribute('aria-pressed', 'true'); left--; paint();
     if (left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
   } }, h('span', {}, rich(o, c.arabic))))), fb];
