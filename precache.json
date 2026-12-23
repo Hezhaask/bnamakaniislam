@@ -4,6 +4,7 @@
 "js/app.js",
 "js/exercises.js",
 "js/pages.js",
+"js/settings.js",
 "js/store.js",
 "js/ui.js",
 "content/book.json",

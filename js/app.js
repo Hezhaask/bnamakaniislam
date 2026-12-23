@@ -2,6 +2,7 @@ import { h, ar, say, image, icon, btn, iconBtn, rich, dialog } from './ui.js';
 import * as store from './store.js';
 import { renderExercise } from './exercises.js';
 import { PAGES, setup } from './pages.js';
+import { apply, openSettings, fullButton, watchFull } from './settings.js';
 
 const app = document.getElementById('app');
 let book, ui, query = '', view = 0;
@@ -11,7 +12,6 @@ const loadLesson = async m => { if (!cache.has(m.id)) cache.set(m.id, await getJ
 const go = hash => { if (location.hash.slice(1) === hash) route(); else location.hash = hash; };
 const link = (hash, props, ...k) => h('a', { href: '#' + hash, ...props }, ...k);
 const secOf = m => book.sections[m.section - 1];
-const applyScale = () => { document.documentElement.dataset.scale = store.scale(); };
 
 /* ---------- پێشکەوتن ---------- */
 // ناوی ڕاهێنانەکانی هەر ئاستێک لە book.json ـدا نییە، بۆیە ئەستێرە بە کلیلی star-small / star-big هەڵدەگیرێت.
@@ -33,14 +33,8 @@ function header(back) {
     back ? link(back.to, { class: 'back' }, icon('right'), h('span', {}, back.label))
       : h('img', { class: 'logo', src: 'images/logo.webp', width: 640, height: 211, alt: book.publisher }),
     h('div', { class: 'tools' },
-      h('button', { type: 'button', class: 'who', 'aria-label': `${ui.profileTitle} ${p ? p.name : ''}`, onclick: () => profileDialog() }, icon('person'), h('span', {}, p ? p.name : ui.profileTitle)),
-      h('button', { type: 'button', class: 'ibtn', 'aria-label': ui.settings, title: ui.settings, onclick: sizeDialog }, h('span', { class: 'aa', 'aria-hidden': 'true' }, 'ئـا')))));
-}
-function sizeDialog() {
-  const set = h('div', { class: 'choices three' }, ui.sizes.map((s, i) => h('button', { type: 'button', class: 'choice', 'aria-pressed': store.scale() === i, onclick: e => {
-    store.setScale(i); applyScale(); set.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget));
-  } }, s)));
-  dialog(ui.settings, ui.close, set, h('p', {}, ui.sample));
+      h('button', { type: 'button', class: 'who', 'aria-label': `${ui.profileTitle} ${p ? p.name : ''}`, onclick: () => profileDialog() }, icon('person'), h('span', {}, p ? p.name : ui.profileShort)),
+      fullButton(ui), iconBtn(ui.settingsTitle, 'gear', () => openSettings(ui)))));
 }
 const levelRadios = cur => h('fieldset', { class: 'levels' }, h('legend', {}, ui.profileLevel), ['small', 'big'].map(l => h('label', {},
   h('input', { type: 'radio', name: 'level', value: l, checked: l === cur }), h('span', {}, h('b', {}, book.levels[l].title), h('small', {}, book.levels[l].ages)))));
@@ -222,8 +216,9 @@ async function boot() {
   try { [book, ui] = await Promise.all([getJSON('content/book.json'), getJSON('content/ui.json')]); }
   catch (e) { console.error(e); app.replaceChildren(...failure(() => location.reload())); return; }
   setup({ book, ui, header, link, go, route, getJSON, BLOCK });
-  applyScale(); await route(true);
+  apply(); await route(true);
 }
+watchFull(() => document.querySelectorAll('.fs').forEach(b => b.replaceWith(fullButton(ui))));
 addEventListener('hashchange', e => { if (location.hash === '#main') { document.querySelector('main h1')?.focus(); history.replaceState(null, '', e.oldURL); return; } route(); });
 if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* ئەپەکە بەبێ ئەمەش کار دەکات */ }));
 boot();

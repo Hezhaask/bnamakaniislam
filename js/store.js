@@ -3,7 +3,7 @@ const KEY = 'sunna-basics-v1';
 export const MAX_PROFILES = 40;
 export const MAX_NAME = 40;
 const MAX_WEEKS = 12;
-const fresh = () => ({ v: 1, current: null, scale: 0, profiles: [] });
+const fresh = () => ({ v: 1, current: null, scale: 0, board: false, calm: false, profiles: [] });
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const level = x => x === 'big' ? 'big' : 'small';
 
@@ -24,7 +24,8 @@ function cleanExtra(p) {
 function clean(d) {
   const s = fresh();
   if (!isObj(d) || d.v !== 1) return s;
-  if ([0, 1, 2].includes(d.scale)) s.scale = d.scale;
+  if ([-1, 0, 1, 2].includes(d.scale)) s.scale = d.scale;
+  s.board = d.board === true; s.calm = d.calm === true;
   for (const p of Array.isArray(d.profiles) ? d.profiles.slice(0, MAX_PROFILES) : []) {
     if (!isObj(p) || typeof p.id !== 'string' || typeof p.name !== 'string' || !p.name.trim()) continue;
     const lessons = {};
@@ -47,7 +48,8 @@ addEventListener('storage', e => { if (e.key === KEY) try { state = clean(JSON.p
 export const profiles = () => state.profiles;
 export const profile = () => state.profiles.find(p => p.id === state.current) || null;
 export const scale = () => state.scale;
-export const setScale = n => { state.scale = n; save(); };
+export const settings = () => ({ scale: state.scale, board: state.board, calm: state.calm });
+export const setSetting = (k, v) => { if (['scale', 'board', 'calm'].includes(k)) { state[k] = v; save(); } };
 export const select = id => { state.current = id; save(); };
 export const setLevel = l => { const p = profile(); if (p) { p.level = level(l); save(); } };
 export function addProfile(name, lv) {
