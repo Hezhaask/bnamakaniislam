@@ -63,7 +63,7 @@ export function rich(text, arabic = []) {
 }
 export function dialog(title, closeLabel, ...body) {
   const d = h('dialog', { 'aria-labelledby': 'dlg-title' },
-    h('div', { class: 'dlg-head' }, h('h2', { id: 'dlg-title' }, title), iconBtn(closeLabel, 'cross', () => d.close())), body);
+    h('div', { class: 'dlg-head' }, h('h2', { id: 'dlg-title', tabindex: -1, autofocus: true }, title), iconBtn(closeLabel, 'cross', () => d.close())), body);
   d.addEventListener('click', e => { if (e.target === d) d.close(); });
   d.addEventListener('close', () => d.remove());
   document.body.append(d); d.showModal();

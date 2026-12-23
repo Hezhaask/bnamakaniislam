@@ -1,5 +1,5 @@
 // ڕێکخستنەکان: قەبارەی دەق، دۆخی Smart Board، پڕ شاشە، دامەزراندن
-import { h, btn, iconBtn, icon, dialog } from './ui.js';
+import { h, ar, btn, iconBtn, icon, dialog } from './ui.js';
 import * as store from './store.js';
 
 const root = document.documentElement;
@@ -25,12 +25,30 @@ async function keepAwake(on) { // لە دۆخی Smart Board ـدا شاشەکە 
     if (!on && lock) await lock.release();
   } catch { lock = null; }
 }
-document.addEventListener('visibilitychange', () => keepAwake(store.settings().board));
-export function apply() {
-  const s = store.settings();
-  root.dataset.scale = s.scale; root.toggleAttribute('data-board', s.board); root.toggleAttribute('data-calm', s.calm);
-  keepAwake(s.board);
+document.addEventListener('visibilitychange', () => keepAwake(isBoard()));
+
+const wide = () => innerWidth >= 900 && innerHeight >= 520;
+// 'auto': شاشەی زۆر پان و دەستلێدان (Smart Board) خۆکارانە دەناسرێتەوە
+export function isBoard() {
+  const b = store.settings().board;
+  return wide() && (b === 'on' || (b === 'auto' && innerWidth >= 1500 && matchMedia('(pointer: coarse)').matches));
 }
+const MIN_FIT = 12;
+// لە شاشەی گەورەدا هەر هەنگاوێکی وانە بچووک دەکرێتەوە تا بێ سکڕۆڵ جێی ببێتەوە.
+export function shrink() {
+  if (!wide() || !document.querySelector('.player')) return;
+  let px = parseFloat(getComputedStyle(root).fontSize);
+  while (root.scrollHeight > innerHeight + 1 && px > MIN_FIT) { px = Math.max(MIN_FIT, px * .96); root.style.fontSize = `${px}px`; }
+}
+export function fit() { root.style.fontSize = ''; shrink(); }
+export function apply() {
+  const s = store.settings(), b = isBoard();
+  root.style.setProperty('--k', s.size / 100);
+  root.toggleAttribute('data-board', b); root.toggleAttribute('data-calm', s.calm);
+  fit(); keepAwake(b);
+}
+let timer; addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(apply, 120); });
+document.fonts?.ready.then(fit);
 
 let install = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; });
@@ -40,21 +58,25 @@ const apple = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.p
 const framed = () => { try { return self.top !== self; } catch { return true; } };
 
 export function openSettings(ui) {
-  const sw = (key, title, text) => {
-    const b = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': store.settings()[key], onclick: () => { const v = !store.settings()[key]; store.setSetting(key, v); apply(); b.setAttribute('aria-checked', v); } },
+  const sw = (title, text, on, set) => {
+    const b = h('button', { type: 'button', class: 'switch', role: 'switch', 'aria-checked': on(), onclick: () => { set(!on()); apply(); b.setAttribute('aria-checked', on()); } },
       h('span', {}, h('b', {}, title), h('small', {}, text)), h('i', { 'aria-hidden': 'true' }));
     return b;
   };
-  const sizes = h('div', { class: 'choices sizes', role: 'group', 'aria-label': ui.settings }, ui.sizes.map((s, k) => h('button', { type: 'button', class: 'choice', 'aria-pressed': store.settings().scale === k - 1, onclick: e => {
-    store.setSetting('scale', k - 1); apply(); sizes.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === e.currentTarget));
-  } }, s)));
-  const rows = [h('h3', {}, ui.settings), sizes, (matchMedia('(min-width:900px)').matches || store.settings().board) && sw('board', ui.board, ui.boardText), sw('calm', ui.calm, ui.calmText)];
+  const { min, max, step } = store.SIZE, out = h('output', { 'aria-live': 'polite' });
+  const change = n => { store.setSetting('size', Math.min(max, Math.max(min, n))); apply(); paint(); };
+  const minus = h('button', { type: 'button', 'aria-label': ui.smaller, onclick: () => change(store.settings().size - step) }, '−'), plus = h('button', { type: 'button', 'aria-label': ui.bigger, onclick: () => change(store.settings().size + step) }, '+');
+  const paint = () => { const n = store.settings().size; out.textContent = `${ar(n)}٪`; minus.disabled = n <= min; plus.disabled = n >= max; };
+  paint();
+  const rows = [h('h3', {}, ui.settings), h('div', { class: 'stepper', role: 'group', 'aria-label': ui.settings }, plus, out, minus),
+    wide() ? sw(ui.board, ui.boardText, isBoard, v => store.setSetting('board', v ? 'on' : 'off')) : h('p', { class: 'help' }, ui.boardNote),
+    sw(ui.calm, ui.calmText, () => store.settings().calm, v => store.setSetting('calm', v))];
   if (canFull()) rows.push(btn(fsEl() ? ui.fullOff : ui.fullOn, () => { d.close(); toggleFull(); }, 'line wide', fsEl() ? 'unfull' : 'full'));
   if (framed()) rows.push(h('a', { class: 'btn line wide', href: location.href.split('#')[0], target: '_blank', rel: 'noopener' }, icon('full'), h('span', {}, ui.newWindow)));
   else if (!standalone()) {
     if (install) rows.push(btn(ui.install, async () => { const p = install; install = null; d.close(); try { await p.prompt(); } catch { /* */ } }, 'line wide', 'house'));
-    else rows.push(h('details', { class: 'inst', open: apple() && !canFull() }, h('summary', {}, ui.install), h('p', { class: 'help' }, ui.installWhy), h('ol', {}, (apple() ? ui.installApple : ui.installOther).map(x => h('li', {}, x)))));
+    else rows.push(h('details', { class: 'inst' }, h('summary', {}, ui.install), h('p', { class: 'help' }, ui.installWhy), h('ol', {}, (apple() ? ui.installApple : ui.installOther).map(x => h('li', {}, x)))));
   }
-  rows.push(btn(ui.defaults, () => { store.setSetting('scale', 0); store.setSetting('board', false); store.setSetting('calm', false); apply(); d.close(); }, 'plain'));
-  const d = dialog(ui.settingsTitle, ui.close, h('div', { class: 'sets' }, rows.filter(Boolean)));
+  rows.push(btn(ui.defaults, () => { store.setSetting('size', 100); store.setSetting('board', 'auto'); store.setSetting('calm', false); apply(); d.close(); }, 'plain'));
+  const d = dialog(ui.settingsTitle, ui.close, h('div', { class: 'sets' }, rows));
 }

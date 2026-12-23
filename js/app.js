@@ -2,7 +2,7 @@ import { h, ar, say, image, icon, btn, iconBtn, rich, dialog } from './ui.js';
 import * as store from './store.js';
 import { renderExercise } from './exercises.js';
 import { PAGES, setup } from './pages.js';
-import { apply, openSettings, fullButton, watchFull } from './settings.js';
+import { apply, openSettings, fullButton, watchFull, fit, shrink } from './settings.js';
 
 const app = document.getElementById('app');
 let book, ui, query = '', view = 0;
@@ -185,11 +185,12 @@ async function lessonView(m, forced, id) {
     track.setAttribute('aria-valuenow', i + 1); track.setAttribute('aria-label', `${ui.step} ${ar(i + 1)} ${ui.of} ${ar(steps.length)}`);
     prev.disabled = i === 0; next.hidden = x.type === 'end'; next.classList.remove('pulse');
     next.firstChild.textContent = i === steps.length - 2 ? ui.finish : ui.next;
-    scrollTo(0, 0); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
+    fit(); scrollTo(0, 0); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
   }
   const move = d => { if (steps[i + d]) { i += d; show(); } };
   keys = e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowLeft' && !next.hidden) move(1); if (e.key === 'ArrowRight') move(-1); };
   show(false);
+  new ResizeObserver(shrink).observe(stage);
   return [header({ to: `section-${s.id}`, label: s.title }), h('main', { id: 'main', class: 'player' }, track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
 }
 let keys = null;
@@ -206,7 +207,7 @@ async function route(first) {
     out = m ? await lessonView(m, l[2], id) : s ? section(+s[1]) : PAGES[hash] ? await PAGES[hash]() : home();
   } catch (e) { console.error(e); out = failure(() => route()); }
   if (!out || id !== view) return;
-  app.replaceChildren(...out); scrollTo(0, 0);
+  app.replaceChildren(...out); fit(); scrollTo(0, 0);
   const h1 = app.querySelector('h1'); document.title = h1 && hash && hash !== 'home' ? `${h1.textContent} · ${book.title}` : book.title;
   if (first !== true) h1?.focus({ preventScroll: true });
 }

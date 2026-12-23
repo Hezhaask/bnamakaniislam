@@ -2,8 +2,9 @@
 const KEY = 'sunna-basics-v1';
 export const MAX_PROFILES = 40;
 export const MAX_NAME = 40;
+export const SIZE = { min: 70, max: 180, step: 10 };
 const MAX_WEEKS = 12;
-const fresh = () => ({ v: 1, current: null, scale: 0, board: false, calm: false, profiles: [] });
+const fresh = () => ({ v: 1, current: null, size: 100, board: 'auto', calm: false, profiles: [] });
 const isObj = x => x && typeof x === 'object' && !Array.isArray(x);
 const level = x => x === 'big' ? 'big' : 'small';
 
@@ -24,8 +25,9 @@ function cleanExtra(p) {
 function clean(d) {
   const s = fresh();
   if (!isObj(d) || d.v !== 1) return s;
-  if ([-1, 0, 1, 2].includes(d.scale)) s.scale = d.scale;
-  s.board = d.board === true; s.calm = d.calm === true;
+  if (Number.isInteger(d.size) && d.size >= SIZE.min && d.size <= SIZE.max) s.size = d.size;
+  else if ([1, 2].includes(d.scale)) s.size = d.scale === 1 ? 120 : 140; // وەشانی کۆن
+  s.board = ['on', 'off'].includes(d.board) ? d.board : 'auto'; s.calm = d.calm === true;
   for (const p of Array.isArray(d.profiles) ? d.profiles.slice(0, MAX_PROFILES) : []) {
     if (!isObj(p) || typeof p.id !== 'string' || typeof p.name !== 'string' || !p.name.trim()) continue;
     const lessons = {};
@@ -47,9 +49,8 @@ addEventListener('storage', e => { if (e.key === KEY) try { state = clean(JSON.p
 
 export const profiles = () => state.profiles;
 export const profile = () => state.profiles.find(p => p.id === state.current) || null;
-export const scale = () => state.scale;
-export const settings = () => ({ scale: state.scale, board: state.board, calm: state.calm });
-export const setSetting = (k, v) => { if (['scale', 'board', 'calm'].includes(k)) { state[k] = v; save(); } };
+export const settings = () => ({ size: state.size, board: state.board, calm: state.calm });
+export const setSetting = (k, v) => { if (['size', 'board', 'calm'].includes(k)) { state[k] = v; save(); } };
 export const select = id => { state.current = id; save(); };
 export const setLevel = l => { const p = profile(); if (p) { p.level = level(l); save(); } };
 export function addProfile(name, lv) {
