@@ -473,10 +473,10 @@ load = lambda n: json.loads((ROOT/f'content/{n}.json').read_text('utf-8'))
 bk.update(family=pic(8, 'family', 1200, 'بنەماڵەی ڕۆژان'), starsTitle=load('stars')['title'], memorizeTitle=load('memorize')['title'], examTitle=load('exam')['title'])
 dump('book.json', bk)
 
-# ئایکۆنی ئەپ: ئەستێرەی بەشی سێیەمی کتێبەکە (نەک لۆگۆی نوێ)
-s = Image.open(io.BytesIO(MEDIA['image77.png'])).convert('RGBA')
-for size, frac, nm in ((192, .8, 'icon-192'), (512, .8, 'icon-512'), (512, .58, 'maskable-512'), (180, .72, 'apple-180')):
-    bg = Image.new('RGB', (size, size), '#F8F6EF'); q = s.resize((int(size*frac),)*2, Image.LANCZOS); bg.paste(q, ((size-q.width)//2,)*2, q); bg.save(ROOT/f'icons/{nm}.png')
+# ئایکۆنی ئەپ: ڕۆژان و کتێبەکەی، بڕاو لە وێنەی بەرگی کتێبەکە (x, y, درێژیی لا)
+s = Image.open(io.BytesIO(MEDIA['image2.jpg'])).convert('RGB')
+for nm, size, (x, y, w) in (('app-192', 192, (288, 262, 500)), ('app-512', 512, (288, 262, 500)), ('app-apple-180', 180, (288, 262, 500)), ('app-maskable-512', 512, (208, 190, 650))):
+    s.crop((x, y, x + w, y + w)).resize((size, size), Image.LANCZOS).save(ROOT/f'icons/{nm}.png', optimize=True)
 files = ['./'] + [f'{d}/{p.relative_to(ROOT/d).as_posix()}' for d in ('css','js','content','images','fonts','icons') for p in sorted((ROOT/d).rglob('*')) if p.is_file() and p.suffix != '.txt' and (p.name != 'growing-up.json' or load('parents')['showGrowingUp'])] + ['index.html', 'manifest.webmanifest']
 (ROOT/'precache.json').write_text(json.dumps(files, indent=0))
 print('lessons', len(lessons), 'files', len(files))
