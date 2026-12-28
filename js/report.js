@@ -38,7 +38,7 @@ export function newBadges(p, had) {
   return box;
 }
 
-/* ---------- هاوڕێی فێربوون: ڕۆژان یان ژینۆ لە کتێبەکەوە ---------- */
+/* ---------- هاوڕێی فێربوون: پەری یان کانی لە کتێبەکەوە ---------- */
 export function friend(kind, seed = 0) {
   if (!store.settings().friend) return null;
   const pals = [book.people[0], book.people[4]], who = pals[seed % 2];
@@ -78,7 +78,7 @@ export async function reportView(p) {
 
 /* ---------- پاشەکەوت و گەڕاندنەوە ---------- */
 async function saveBackup(msg) {
-  const name = `bnamakani-islam-${iso(new Date())}.json`, blob = new Blob([JSON.stringify(store.backup())], { type: 'application/json' });
+  const name = `bnamakani-islam${book.no ? '-' + book.no : ''}-${iso(new Date())}.json`, blob = new Blob([JSON.stringify(store.backup())], { type: 'application/json' });
   try { // iPhone و iPad: پەڕەی هاوبەشکردن (Save to Files)
     const file = new File([blob], name, { type: 'application/json' });
     if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); msg.textContent = ui.backupDone; return; }

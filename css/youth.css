@@ -1,0 +1,26 @@
+/* کتێبی دووەم و سێیەم: هەمان سیستەمی دیزاین، بە ڕەنگی بەرگی خۆیان */
+:root[data-book="2"]{--deep:#1c1b17;--dt:#2b2820;--amber:#85662b;--at:#85662b;--gold:#c9a45c}
+:root[data-book="2"][data-dark]{--dt:#ead9b3;--at:#d8b671}
+.s1{--c:#14532D}.s2{--c:#166534}.s3{--c:#3d5a1f}.s4{--c:#85662b}
+[data-book="2"] .s1{--c:#1c1b17}[data-book="2"] .s2{--c:#5b4a24}[data-book="2"] .s3{--c:#2f4a38}
+.num[class*=" s"]{background:var(--c)}.cover .num{background:#F8F6EF}
+.medal .ico{width:100%;height:100%;color:var(--c)}
+.yhero{display:block}.yhero>.wrap{display:flex;align-items:center;gap:1.25rem;padding-block:1.25rem}.ycover{flex:none;width:min(32vw,15rem)}.ycover img{border-radius:.5rem;box-shadow:0 .5rem 1.5rem #0006}.yhero .say{flex:1;padding:0;order:0}.yhero .say h1{font-size:calc(clamp(1.35rem,3.4vw,2.5rem)*var(--t))}
+.state{flex:none;width:1.5rem;display:grid;color:var(--soft)}.state .ok{color:var(--gt)}
+.text{line-height:1.95}.text p+p{margin-top:.25rem}
+.holy .ref{font-weight:700}.ynotes{display:grid;gap:.4rem;color:var(--soft);font-size:calc(.95rem*var(--t))}
+.ydef,.ynote,.ycase{display:grid;gap:.6rem;padding:1rem 1.125rem;border-radius:1.125rem;background:var(--card);font-size:calc(1.05rem*var(--t))}.ydef b,.ynote b,.ycase>p b{color:var(--at)}.ynote{background:var(--hint)}
+.ypoints{display:grid;gap:.6rem}.ypoints li{display:flex;gap:.7rem;font-size:calc(1.05rem*var(--t));line-height:1.85}.ypoints li>b{flex:none;display:grid;place-items:center;width:1.9rem;height:1.9rem;margin-top:.15em;border-radius:50%;background:var(--sel);color:var(--gt);line-height:1;font-size:1rem}.ypoints li>span{flex:1}
+.body h2,.blocks h2{margin:0}.body>h2,.body>div>h2{margin:1.625rem 0 .75rem}.yviews{display:grid;gap:.25rem}.yviews h2,.yissues h2,.yintro h2{font-size:calc(1.12rem*var(--t));color:var(--dt)}.yissues{display:grid;gap:1.1rem}.yissues section{display:grid;gap:.35rem}.yissues p{font-size:calc(1.05rem*var(--t))}
+tbody th{text-align:start;font-weight:400;vertical-align:top}tbody td{vertical-align:top}
+@media(max-width:640px){.wide3 thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.wide3,.wide3 tbody{display:block}.wide3 tr{display:grid;margin-bottom:.75rem;padding:.75rem 1rem;border-radius:1rem;background:var(--card)}.wide3 th,.wide3 td{display:block;padding:.3rem 0;background:none}.wide3 [data-l]::before{content:attr(data-l);display:block;color:var(--soft);font-size:calc(.85rem*var(--t));font-weight:700}}
+.ymyths{display:grid;gap:.75rem}.ymyths li{display:grid;gap:.5rem;padding:1rem 1.125rem;border-radius:1.125rem;background:var(--card)}.ymyths p,.ans{display:flex;gap:.6rem}.ymyths .ico,.ans .ico{margin-top:.2em}.no .ico{color:var(--bad)}.yes .ico{color:var(--gt)}.ymyths .no{color:var(--soft)}
+.yask{display:grid;gap:.25rem;padding:1rem 1.125rem;border-radius:1.125rem;background:var(--hint);font-size:calc(1.1rem*var(--t))}.yask b{color:var(--at)}
+textarea{width:100%;padding:.75rem 1rem;border:2px solid var(--line);border-radius:1rem;background:var(--card);color:var(--ink);font:inherit;font-size:max(calc(1rem*var(--t)),16px);resize:vertical}textarea:focus{border-color:var(--gt)}
+.stage[data-type=exercise] .stitle{font-size:calc(1.2rem*var(--t));line-height:1.7;align-items:flex-start}.lvl{background:none;color:var(--soft);padding:0}.pre{white-space:pre-line}
+.gloss{display:grid;gap:.6rem;margin:1rem 0}.gloss>div{padding:.8rem 1.1rem;border-radius:1rem;background:var(--card)}.gloss dt{display:flex;flex-wrap:wrap;gap:.2rem 1rem;align-items:baseline}.gloss dt b{color:var(--at)}.gloss dd{margin:0}
+.yintro{margin-top:.75rem;padding:.25rem 1.125rem;border-radius:1.125rem;background:var(--card)}.yintro summary{margin:0}.yintro .blocks{padding-block:.5rem 1rem}.yintro tbody th,.yintro tbody td{background:var(--paper)}
+.nl{display:inline-flex;align-items:center;min-height:44px;color:var(--gt)}.friend{display:none}
+.estars .ico{width:4.5rem;height:4.5rem}
+@media(min-width:720px){.gloss{grid-template-columns:1fr 1fr}.medal{border-radius:1rem}}
+@media print{.noprint{display:none!important}}

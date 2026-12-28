@@ -1,0 +1,31 @@
+{
+  "id": "./",
+  "name": "بنەما و بەهاکانی ژیانی موسڵمان",
+  "short_name": "بنەما و بەهاکان",
+  "description": "وانەکانی کتێبی بنەما و بەهاکانی ژیانی موسڵمان بۆ کچانی ١٢–١٨ ساڵ",
+  "lang": "ckb",
+  "dir": "rtl",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F8F6EF",
+  "theme_color": "#F8F6EF",
+  "icons": [
+    {
+      "src": "icons/app-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/app-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/app-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

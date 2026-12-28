@@ -1,7 +1,7 @@
 /* Service worker: ئەپەکە بەبێ ئینتەرنێت کار دەکات.
    کۆد و JSON: سەرەتا تۆڕ (بە سنووری کات)، پاشان کاش. وێنە و فۆنت: سەرەتا کاش.
    کاتێک وێنەیەک یان فۆنتێک گۆڕدرا، VERSION بگۆڕە. */
-const VERSION = 'v6';
+const VERSION = 'v7';
 const PREFIX = 'sunna-basics-';
 const CACHE = PREFIX + VERSION;
 
@@ -37,5 +37,6 @@ async function cacheFirst(req) {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin || u.pathname.includes('/audio/')) return;
+  if (/\/book[23]\//.test(u.pathname)) return; // کتێبی دووەم و سێیەم service worker ی خۆیان هەیە
   e.respondWith(/\/(images|fonts|icons)\//.test(u.pathname) ? cacheFirst(e.request) : networkFirst(e.request));
 });

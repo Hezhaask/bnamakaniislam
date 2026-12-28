@@ -1,5 +1,5 @@
 // پەڕەکانی تر: خشتەی ئەستێرە، ئەزبەرکردن، تاقیکردنەوە، بڕوانامە، دایک و باوک
-import { h, ar, say, image, icon, btn, rich, dialog } from './ui.js';
+import { h, ar, say, image, icon, btn, rich, plain, dialog } from './ui.js';
 import * as store from './store.js';
 import { sparkle } from './sound.js';
 import { earned, newBadges, friend, reportView, backupBox } from './report.js';
@@ -43,10 +43,10 @@ async function memorize() {
     if (p.mem[k]) delete p.mem[k]; else p.mem[k] = true; store.save(); e.currentTarget.setAttribute('aria-pressed', !!p.mem[k]);
     document.querySelectorAll(`[data-m="${k}"]`).forEach(x => { if (x !== e.currentTarget) x.setAttribute('aria-pressed', !!p.mem[k]); });
   }, 'data-m': k }, icon('check'), h('span', {}, ui.memorized));
-  const short = s => s.replace(/^سورەتی /, '');
+  const short = s => s.replace(/^(سورەتی|سورة) /, '');
   return page('', M.title, M.intro,
     h('div', { class: 'blocks' }, M.suras.map(s => { const k = M.list.indexOf(short(s.name)); return h('article', { class: 'holy' }, h('h2', {}, s.name), h('p', { class: 'quran', lang: 'ar' }, s.text), tick(`s${k}`, s.name)); })),
-    h('h2', {}, M.zikrTitle), h('ul', { class: 'zikr' }, M.zikr.map((z, i) => h('li', {}, h('div', {}, h('b', {}, z.when), h('p', { class: 'quran', lang: 'ar' }, z.text), tick(`z${i}`, z.when))))),
+    h('h2', {}, M.zikrTitle), h('ul', { class: 'zikr' }, M.zikr.map((z, i) => h('li', {}, h('div', {}, h('b', {}, z.when), h('p', { class: 'quran', lang: 'ar' }, z.text), tick(z.key || `z${i}`, z.when))))),
     h('h2', {}, M.listTitle), h('div', { class: 'surat' }, M.list.map((n, i) => h('button', { type: 'button', class: 'choice ar', 'data-m': `s${i}`, 'aria-pressed': !!p.mem[`s${i}`], onclick: () => { const k = `s${i}`; if (p.mem[k]) delete p.mem[k]; else p.mem[k] = true; store.save(); document.querySelectorAll(`[data-m="${k}"]`).forEach(x => x.setAttribute('aria-pressed', !!p.mem[k])); } }, n))),
     h('p', { class: 'help' }, M.note));
 }
@@ -119,7 +119,7 @@ async function parents() {
   const F = await load('parents');
   const written = async p => {
     const out = [];
-    for (const m of book.lessons) { const t = p.lessons[m.id]?.text; if (!t || !Object.keys(t).length) continue; const L = await getJSON(m.file); for (const e of L.exercises) if (t[e.id]?.some(Boolean)) out.push(h('li', {}, h('small', {}, m.title), h('b', {}, e.prompt), h('p', {}, t[e.id].filter(Boolean).join('، ')))); }
+    for (const m of book.lessons) { const t = p.lessons[m.id]?.text; if (!t || !Object.keys(t).length) continue; const L = await getJSON(m.file); for (const e of L.exercises) if (t[e.id]?.some(Boolean)) out.push(h('li', {}, h('small', {}, m.title), h('b', {}, plain(e.prompt)), h('p', {}, t[e.id].filter(Boolean).join('، ')))); }
     dialog(`${ui.writing}: ${p.name}`, ui.close, out.length ? h('ul', { class: 'wrongs' }, out) : h('p', {}, ui.noWriting));
   };
   const keep = backupBox(text => { note = text; route(); }); keep.msg.textContent = note; if (note) setTimeout(() => keep.msg.scrollIntoView({ block: 'center' }), 50); note = '';
@@ -133,6 +133,7 @@ async function parents() {
         h('div', { class: 'acts' }, btn(ui.report, () => { reportId = p.id; go('report'); }, 'green'), btn(ui.writing, () => written(p), 'line'), btn(ui.reset, () => confirmBox(ui.resetAsk.replace('{n}', p.name), () => store.resetProfile(p.id)), 'line'), btn(ui.remove, () => confirmBox(ui.removeAsk.replace('{n}', p.name), () => store.removeProfile(p.id)), 'line')));
     })) : h('p', {}, ui.noProfiles),
     h('h2', {}, ui.backupTitle), keep.box,
+    h('h2', {}, ui.otherBooks), h('ul', { class: 'list' }, book.series2.map(x => h('li', {}, h('a', { class: 'lesson', href: x.href }, h('span', { class: 'num', style: 'background:#14532D' }, ar(x.no)), h('span', { class: 'lt' }, h('b', {}, x.title), h('small', {}, x.ages)))))),
     h('p', { class: 'help' }, ui.privacy), btn(ui.lock, () => { open = false; go('home'); }, 'line'));
 }
 async function growingUp() {

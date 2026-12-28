@@ -40,6 +40,10 @@ const PATHS = {
   unfull: '<path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>',
   moon: '<path d="M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M18.700 5.300l-1.800 1.800M7.100 16.900l-1.800 1.800"/>',
+  mosque: '<path d="M4 21V11M20 21V11M4 21h16M7 21v-6c0-3 2-4.500 5-7 3 2.500 5 4 5 7v6M12 8V4.500M10.500 21v-3a1.500 1.500 0 0 1 3 0v3M4 11l0-3M20 11l0-3"/>',
+  heart: '<path d="M12 20C5 15.500 3 12 3 8.800A4.500 4.500 0 0 1 12 7a4.500 4.500 0 0 1 9 1.800C21 12 19 15.500 12 20z"/>',
+  list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>',
+  chat: '<path d="M4 5h16v11H10l-5 4v-4H4zM8 9h8M8 12h5"/>',
   clock: '<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>'
 };
 export function icon(name, cls = '') {
@@ -48,12 +52,21 @@ export function icon(name, cls = '') {
   s.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PATHS[name] || ''}</svg>`; // تەنها هێماکانی سەرەوە
   return s;
 }
+export const plain = t => Array.isArray(t) ? t.map(x => x[1]).join('') : t;
 export const btn = (label, onclick, cls = '', ic, after) => h('button', { type: 'button', class: 'btn ' + cls, onclick }, !after && ic && icon(ic), h('span', {}, label), after && ic && icon(ic));
 export const iconBtn = (label, ic, onclick, cls = '') => h('button', { type: 'button', class: 'ibtn ' + cls, 'aria-label': label, title: label, onclick }, icon(ic));
 
 // دەقی کوردی، لەگەڵ جیاکردنەوەی بڕگە عەرەبییەکان بۆ فۆنتی Amiri
+// یان لیستی [نیشانە، دەق]: b = تۆخ، a = عەرەبی
 export function rich(text, arabic = []) {
   const f = document.createDocumentFragment();
+  if (Array.isArray(text)) {
+    for (const [k, t] of text) {
+      const s = k.includes('a') ? h('span', { class: 'ar', lang: 'ar' }, t) : t;
+      f.append(k.includes('b') ? h('b', {}, s) : s);
+    }
+    return f;
+  }
   let rest = text;
   while (rest) {
     const hit = arabic.map(a => [rest.indexOf(a), a]).filter(x => x[0] >= 0).sort((a, b) => a[0] - b[0])[0];

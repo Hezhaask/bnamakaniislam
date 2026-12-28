@@ -1,5 +1,5 @@
 // جۆرەکانی ڕاهێنان. هەر فەنکشنێک توخمێک دەگەڕێنێتەوە و کاتی تەواوبوون done() بانگ دەکات.
-import { h, ar, btn, icon, image, pick, say, rich } from './ui.js';
+import { h, ar, btn, icon, image, pick, say, rich, plain } from './ui.js';
 
 const feedback = () => h('p', { class: 'fb', hidden: true });
 function tell(fb, text, ok) {
@@ -20,6 +20,7 @@ function truefalse(ex, c) {
       if (v !== it.answer) { nudge(e.currentTarget); wrong(c, fb); return; }
       row.dataset.ok = '1'; if (ex.paint) row.classList.add(v ? 'pg' : 'pr'); row.querySelectorAll('button').forEach(b => { b.setAttribute('aria-disabled', 'true'); });
       e.currentTarget.classList.add('right'); e.currentTarget.setAttribute('aria-pressed', 'true');
+      if (it.note) row.append(h('p', { class: 'why' }, icon('bulb'), h('span', {}, rich(it.note, arabic))));
       if (--left) tell(fb, pick(ui.good), true); else { tell(fb, `${pick(ui.good)} ${ui.exerciseDone}`, true); done(); }
     } }, ex.paint ? h('i', { class: 'dot ' + (v ? 'dg' : 'dr'), 'aria-hidden': 'true' }) : icon(v ? 'check' : 'cross'), h('span', {}, ex.labels ? ex.labels[v ? 0 : 1] : v ? ui.true : ui.false));
     row.append(h('div', { class: 'two' }, mk(true), mk(false)));
@@ -129,8 +130,9 @@ function order(ex, c) {
 
 function write(ex, c) {
   const { ui, done, saved, saveText } = c, fb = feedback();
-  const inputs = Array.from({ length: ex.lines }, (_, i) => {
-    const x = h('input', { type: 'text', id: `w-${ex.id}-${i}`, maxlength: 120, autocomplete: 'off', 'aria-label': `${ex.prompt} ${ar(i + 1)}` });
+  const n = ex.area ? 1 : ex.lines; // area: وەڵامی درێژ لە یەک خانەدا
+  const inputs = Array.from({ length: n }, (_, i) => {
+    const x = ex.area ? h('textarea', { id: `w-${ex.id}-${i}`, rows: 4, maxlength: 1500, 'aria-label': plain(ex.prompt) }) : h('input', { type: 'text', id: `w-${ex.id}-${i}`, maxlength: 120, autocomplete: 'off', 'aria-label': `${plain(ex.prompt)} ${ar(i + 1)}` });
     x.value = saved?.[i] || ''; x.addEventListener('change', () => saveText(inputs.map(v => v.value.trim())));
     return x;
   });
@@ -139,7 +141,7 @@ function write(ex, c) {
     const miss = v.findIndex(x => !x);
     if (miss >= 0) { inputs[miss].focus(); tell(fb, ui.writeNeed); return; }
     tell(fb, ui.writeSaved, true); showModel(); done();
-  } }, inputs.map((x, i) => h('div', {}, ex.lines > 1 && h('b', { 'aria-hidden': 'true' }, ar(i + 1)), x)), h('button', { type: 'submit', class: 'btn green' }, ui.save));
+  } }, inputs.map((x, i) => h('div', {}, n > 1 && h('b', { 'aria-hidden': 'true' }, ar(i + 1)), x)), h('button', { type: 'submit', class: 'btn green' }, ui.save));
   const model = h('div', { class: 'model', hidden: true });
   function showModel() {
     if (!ex.model && !ex.ask) return;

@@ -1,5 +1,7 @@
 // پێشکەوتن تەنها لە localStorage ـی ئەم ئامێرەدا هەڵدەگیرێت.
-const KEY = 'sunna-basics-v1';
+// هەر کتێبێک کلیلی خۆی هەیە (data-store لە index.html)؛ کتێبی یەکەم وەک خۆی دەمێنێتەوە.
+const BOOK = document.documentElement.dataset.store || '';
+const KEY = 'sunna-basics-v1' + BOOK;
 export const MAX_PROFILES = 40;
 export const MAX_NAME = 40;
 export const SIZE = { min: 80, max: 160, step: 10 }; // تەنها قەبارەی دەق
@@ -12,10 +14,16 @@ const level = x => x === 'big' ? 'big' : 'small';
 function cleanLesson(l) {
   const o = { step: Number.isInteger(l.step) && l.step >= 0 ? l.step : 0, read: l.read === true, done: {}, text: {}, hw: [], miss: {} };
   if (isObj(l.done)) for (const k in l.done) if (l.done[k] === true) o.done[k] = true;
-  if (isObj(l.text)) for (const k in l.text) if (Array.isArray(l.text[k])) o.text[k] = l.text[k].map(x => String(x).slice(0, 300));
+  if (isObj(l.text)) for (const k in l.text) if (Array.isArray(l.text[k])) o.text[k] = l.text[k].map(x => String(x).slice(0, BOOK ? 1500 : 300));
   if (isObj(l.miss)) for (const k in l.miss) if (/^q\d+$/.test(k) && Number.isInteger(l.miss[k]) && l.miss[k] > 0) o.miss[k] = Math.min(l.miss[k], 99);
   if (Array.isArray(l.hw)) o.hw = l.hw.map(Boolean);
   return o;
+}
+// تاقیکردنەوەکانی کتێبی دووەم و سێیەم: نمرەی دواین جار و باشترین نمرە
+function cleanTests(t) {
+  const r = {}; if (!isObj(t)) return r;
+  for (const k of ['s1', 's2', 's3', 'all']) { const e = t[k]; if (isObj(e) && Number.isInteger(e.of) && e.of > 0 && e.of <= 200 && Number.isInteger(e.score) && e.score >= 0 && e.score <= e.of && Number.isInteger(e.best) && e.best >= e.score && e.best <= e.of) r[k] = { score: e.score, best: e.best, of: e.of, date: String(e.date || '').slice(0, 10) }; }
+  return r;
 }
 const flags = (o, re) => { const r = {}; if (isObj(o)) for (const k in o) if (o[k] === true && re.test(k)) r[k] = true; return r; };
 function cleanExtra(p) {
@@ -23,7 +31,7 @@ function cleanExtra(p) {
   if (isObj(p.weeks)) for (const k of Object.keys(p.weeks).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-MAX_WEEKS)) weeks[k] = flags(p.weeks[k], /^(\d-\d|seen)$/);
   if (isObj(p.days)) for (const k of Object.keys(p.days).filter(k => /^\d{4}-\d\d-\d\d$/.test(k)).sort().slice(-MAX_DAYS)) if (Number.isInteger(p.days[k]) && p.days[k] > 0) days[k] = Math.min(p.days[k], 999);
   const ok = e && Number.isInteger(e.score) && e.score >= 0 && e.score <= 20 && Number.isInteger(e.best) && e.best >= e.score && e.best <= 20;
-  return { weeks, days, mem: flags(p.mem, /^[sz]\d{1,2}$/), exam: ok ? { score: e.score, best: e.best, date: String(e.date || '').slice(0, 10), wrong: Array.isArray(e.wrong) ? e.wrong.filter(n => Number.isInteger(n) && n > 0 && n <= 20) : [] } : null, year: typeof p.year === 'string' ? p.year.slice(0, 20) : '' };
+  return { ...(BOOK ? { tests: cleanTests(p.tests) } : {}), weeks, days, mem: flags(p.mem, /^[sz]\d{1,2}$/), exam: ok ? { score: e.score, best: e.best, date: String(e.date || '').slice(0, 10), wrong: Array.isArray(e.wrong) ? e.wrong.filter(n => Number.isInteger(n) && n > 0 && n <= 20) : [] } : null, year: typeof p.year === 'string' ? p.year.slice(0, 20) : '' };
 }
 function clean(d) {
   const s = fresh();
@@ -80,6 +88,7 @@ export function week(key) {
   return p.weeks[key] || {};
 }
 export function setExam(score, date, wrong = []) { const p = profile(); if (p) { p.exam = { score, best: Math.max(score, p.exam?.best || 0), date, wrong }; save(); } }
+export function setTest(id, score, of, date) { const p = profile(); if (p) { const o = p.tests[id]; p.tests[id] = { score, of, date, best: Math.max(score, o?.of === of ? o.best : 0) }; save(); } }
 export function resetProfile(id) { const p = state.profiles.find(x => x.id === id); if (p) { Object.assign(p, { last: null, lessons: {} }, cleanExtra({})); save(); } }
 export function removeProfile(id) { state.profiles = state.profiles.filter(p => p.id !== id); if (state.current === id) state.current = state.profiles[0]?.id ?? null; save(); }
 
@@ -92,7 +101,7 @@ export function countDay(key) {
 }
 
 /* ---------- پاشەکەوت و گەڕاندنەوە ---------- */
-const APP = 'bnamakaniislam';
+const APP = 'bnamakaniislam' + BOOK;
 export const backup = () => ({ app: APP, backup: 1, date: new Date().toISOString(), data: { v: 1, profiles: state.profiles } });
 export function readBackup(x) { // فایلی نەناسراو یان بەتاڵ: null
   if (!isObj(x) || x.app !== APP || x.backup !== 1) return null;
@@ -108,10 +117,11 @@ function mergeProfile(a, b) {
   }
   for (const k in b.weeks) a.weeks[k] = { ...b.weeks[k], ...a.weeks[k] };
   for (const k in b.days) a.days[k] = Math.max(a.days[k] || 0, b.days[k]);
+  for (const k in b.tests || {}) { const x = a.tests[k], y = b.tests[k]; a.tests[k] = x ? { ...(x.date >= y.date ? x : y), best: x.of === y.of ? Math.max(x.best, y.best) : (x.date >= y.date ? x : y).best } : y; }
   a.mem = { ...b.mem, ...a.mem }; a.year ||= b.year; a.last ??= b.last;
   if (b.exam) { const n = a.exam && a.exam.date >= b.exam.date ? a.exam : b.exam; a.exam = { ...n, best: Math.max(a.exam?.best || 0, b.exam.best) }; }
 }
-const untouched = p => !p.exam && ![p.days, p.mem, ...Object.values(p.weeks)].some(o => Object.keys(o).length) && !Object.values(p.lessons).some(l => l.read || Object.keys(l.done).length || Object.keys(l.text).length);
+const untouched = p => !p.exam && !Object.keys(p.tests || {}).length && ![p.days, p.mem, ...Object.values(p.weeks)].some(o => Object.keys(o).length) && !Object.values(p.lessons).some(l => l.read || Object.keys(l.done).length || Object.keys(l.text).length);
 export function restore(list) {
   let skipped = 0;
   for (const b of list) {

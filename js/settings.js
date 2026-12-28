@@ -33,7 +33,7 @@ export function isBoard() {
   const b = store.settings().board;
   return wide() && (b === 'on' || (b === 'auto' && innerWidth >= 1500 && matchMedia('(pointer: coarse)').matches));
 }
-const MIN_FIT = 12;
+const MIN_FIT = +root.dataset.minfit || 12; // بچووکترین قەبارە کاتێک هەنگاوێک لە شاشەکەدا جێ دەکرێتەوە
 const fitting = () => wide() && !!document.querySelector('.player');
 const rootPx = () => parseFloat(getComputedStyle(root).fontSize);
 // لە شاشەی گەورەدا هەر هەنگاوێکی وانە بچووک دەکرێتەوە تا بێ سکڕۆڵ جێی ببێتەوە.
@@ -92,7 +92,7 @@ export function openSettings(ui, onProfile) {
     h('h3', {}, ui.settings), h('div', { class: 'stepper', role: 'group', 'aria-label': ui.settings }, plus, out, minus),
     wide() && sw(ui.board, ui.boardText, isBoard, v => store.setSetting('board', v ? 'on' : 'off')),
     sw(ui.dark, ui.darkText, () => store.settings().theme === 'dark', v => store.setSetting('theme', v ? 'dark' : 'light')),
-    sw(ui.friend, ui.friendText, () => store.settings().friend, v => store.setSetting('friend', v)),
+    ui.friend && sw(ui.friend, ui.friendText, () => store.settings().friend, v => store.setSetting('friend', v)),
     sw(ui.sound, ui.soundText, () => store.settings().sound, v => store.setSetting('sound', v)),
     sw(ui.calm, ui.calmText, () => store.settings().calm, v => store.setSetting('calm', v))];
   if (canFull()) rows.push(btn(fsEl() ? ui.fullOff : ui.fullOn, () => { d.close(); toggleFull(); }, 'line wide', fsEl() ? 'unfull' : 'full'));
