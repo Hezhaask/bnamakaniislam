@@ -203,3 +203,7 @@ main{--t:var(--size);font-size:calc(1rem*var(--t));overflow-wrap:break-word}.cer
  .reppage .noprint,.reppage h1,.reppage h1+.help{display:none!important}.reppage .wrap{max-width:none;padding:0}.report{font-size:11pt;padding:0;margin:0;gap:2.5mm;line-height:1.6}.report *{print-color-adjust:exact;-webkit-print-color-adjust:exact}.report section,.stats{break-inside:avoid}.report section:last-of-type{break-inside:auto}}
 .why{display:flex;gap:.5rem;grid-column:1/-1;color:var(--soft)}.tf .why{font-size:calc(1rem*var(--t))}.why .ico{color:var(--at);margin-top:.2em}
 .memo p{color:#fff}
+/* جەستیفای: پەرەگراف و خاڵەکان لە هەردوو لاوە ڕێک دەبن؛ دوا دێڕ ئاسایی دەمێنێتەوە، و دوا دێڕی ئایەت و فەرموودە لە ناوەڕاستە */
+.stage p,.body p,.stage li>span,.stage .steps p,.body .points li>span,.gloss dd,.foot p,.yintro li>span{text-align:justify;text-align-last:start}
+.stage .blocks p.quran,.body .holy p.quran,.body p.quran.quran{text-align:justify;text-align-last:center;text-wrap:wrap}
+.end p,.cert p,.facts li>span{text-align:center;text-align-last:center}

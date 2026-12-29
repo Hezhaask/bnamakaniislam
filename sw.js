@@ -1,7 +1,7 @@
 /* Service worker: ئەپەکە بەبێ ئینتەرنێت کار دەکات.
    کۆد و JSON: سەرەتا تۆڕ (بە سنووری کات)، پاشان کاش. وێنە و فۆنت: سەرەتا کاش.
    کاتێک وێنەیەک یان فۆنتێک گۆڕدرا، VERSION بگۆڕە. */
-const VERSION = 'v7';
+const VERSION = 'v8';
 const PREFIX = 'sunna-basics-';
 const CACHE = PREFIX + VERSION;
 

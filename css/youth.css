@@ -24,3 +24,4 @@ textarea{width:100%;padding:.75rem 1rem;border:2px solid var(--line);border-radi
 .estars .ico{width:4.5rem;height:4.5rem}
 @media(min-width:720px){.gloss{grid-template-columns:1fr 1fr}.medal{border-radius:1rem}}
 @media print{.noprint{display:none!important}}
+@media(max-width:640px){.wide3 td,.wide3 th{text-align:justify;text-align-last:start}}
