@@ -207,3 +207,25 @@ main{--t:var(--size);font-size:calc(1rem*var(--t));overflow-wrap:break-word}.cer
 .stage p,.body p,.stage li>span,.stage .steps p,.body .points li>span,.gloss dd,.foot p,.yintro li>span{text-align:justify;text-align-last:start}
 .stage .blocks p.quran,.body .holy p.quran,.body p.quran.quran{text-align:justify;text-align-last:center;text-wrap:wrap}
 .end p,.cert p,.facts li>span{text-align:center;text-align-last:center}
+/* ---------- هێڵی خوێندنەوە و دۆخی خوێندنەوە ---------- */
+.rbar{position:fixed;inset-inline:0;top:env(safe-area-inset-top);height:4px;background:var(--line);z-index:6;opacity:0;pointer-events:none}.rbar.on{opacity:1}.rbar i{display:block;height:100%;background:linear-gradient(to left,var(--green),var(--gold))}
+.unfocus{display:none}[data-focus] .unfocus{display:grid;margin-inline-start:auto;width:44px;color:var(--soft)}[data-focus] .top:has(+.player){display:none}[data-focus] .player{padding-top:calc(4px + env(safe-area-inset-top))}
+/* ---------- پێداچوونەوە و بیرخستنەوە ---------- */
+.revcard{display:flex;align-items:center;gap:.875rem;margin-top:.875rem;padding:.75rem 1rem;border-radius:1rem;background:var(--hint)}.revcard>span:nth-child(2){flex:1;display:grid;line-height:1.6}.revcard .ico{color:var(--at)}.revcard small{color:var(--soft)}
+.review .eq{margin:0;font-size:calc(1.25rem*var(--t));line-height:1.8}.review .track{margin:0;gap:3px}
+.nudgebox{width:100%;display:grid;gap:.6rem;margin-block:1rem;padding:1rem 1.125rem;border-radius:1.125rem;background:var(--hint);text-align:start}.nudgebox .acts{margin:0;justify-content:flex-start}.nudgebox b{color:var(--at)}.nudgebox .help:empty{display:none}
+.sheets{margin-top:.75rem}.nl{display:inline-flex;align-items:center;min-height:44px;color:var(--gt)}
+/* ---------- چاپی A4 ---------- */
+.phead{display:none}.sheet{margin-top:1.25rem;padding:1.25rem 1rem;border-radius:1.25rem;background:var(--card);display:grid;gap:1.1rem}
+.sheet>header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.5rem 1rem;border-bottom:2px solid var(--gt);padding-bottom:.6rem}.sheet>header img{width:8.5rem}.sheet>header b{color:var(--gt);font-size:1.15em}
+.pwho{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.5rem}.pgap{display:inline-block;min-width:8em;border-bottom:1.5px dotted currentColor;margin-inline:.3em}.pgap.wide{min-width:11em}
+.body .sheet h2{margin:0 0 .4rem;font-size:1.05em;line-height:1.75;color:var(--ink)}.phelp{color:var(--soft);font-size:.9em}
+.pbox{flex:none;display:inline-block;width:1.15em;height:1.15em;border:1.5px solid currentColor;border-radius:.2em;vertical-align:-.2em}.pline{display:block;height:2.1em;border-bottom:1.5px dotted var(--soft)}
+.popts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:.35rem 1.25rem}.popts li,.porder li{display:flex;align-items:center;gap:.55em}
+.plines{display:grid;gap:.5rem}.plines li{display:flex;justify-content:space-between;gap:1rem}.ptf{flex:none;display:flex;align-items:center;gap:.4em}.ptf .pbox:nth-of-type(2){margin-inline-start:.6em}
+.pfill{line-height:2.3}.pbank{margin-top:.3rem;padding:.3rem .8rem;border:1px dashed var(--soft);border-radius:.5rem}
+.pmatch{display:flex;justify-content:space-between;max-width:26rem}.pmatch ul{display:grid;gap:.6rem}.pmatch li{display:flex;align-items:center;gap:.7rem;min-height:4rem}.pmatch img{width:4rem;height:4rem;object-fit:contain}.pdot{width:.55em;height:.55em;border-radius:50%;background:currentColor}
+.porder{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}.porder li{flex-wrap:wrap}.porder img{width:100%;order:-1;border-radius:.5rem}.pcolor{display:grid;grid-template-columns:1fr 1fr;gap:.6rem;max-width:32rem}
+@media print{.noprint,.sheetpage h1,.starpage h1,.starpage .help,.starpage .acts,.starpage .wnav,.starpage .days,.starpage .tasks,.starpage .seen,.starpage .week>h2{display:none!important}
+.sheetpage .wrap,.starpage .wrap{max-width:none;padding:0}.sheet{padding:0;margin:0;gap:4.5mm;background:none}.sheet section{break-inside:avoid}.sheet h2{break-after:avoid}
+.starpage .grid{table-layout:fixed}.starpage .grid th:first-child{width:24%}.phead{display:flex;justify-content:space-between;font-size:1.25em}.starpage .scroll{overflow:visible}.grid{min-width:0;font-size:1em;border-spacing:0;border-collapse:collapse}.grid th,.grid td{border:1px solid #9c9276;border-radius:0!important;background:none}.starpage .grid td{height:14mm}.grid td .ico{color:#b9b197;width:7mm;height:7mm}.grid td .ico.on{color:#B45309;print-color-adjust:exact;-webkit-print-color-adjust:exact}}

@@ -77,14 +77,14 @@ export async function reportView(p) {
 }
 
 /* ---------- پاشەکەوت و گەڕاندنەوە ---------- */
-async function saveBackup(msg) {
+export async function saveBackup(msg) {
   const name = `bnamakani-islam${book.no ? '-' + book.no : ''}-${iso(new Date())}.json`, blob = new Blob([JSON.stringify(store.backup())], { type: 'application/json' });
   try { // iPhone و iPad: پەڕەی هاوبەشکردن (Save to Files)
     const file = new File([blob], name, { type: 'application/json' });
-    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); msg.textContent = ui.backupDone; return; }
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file] }); store.backupSeen(); msg.textContent = ui.backupDone; return; }
   } catch (e) { if (e.name === 'AbortError') return; }
   const a = h('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60000); msg.textContent = ui.backupDone;
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); store.backupSeen(); msg.textContent = ui.backupDone;
 }
 export function backupBox(after) {
   const msg = h('p', { class: 'help', role: 'status' });

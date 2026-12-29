@@ -57,7 +57,7 @@ function paintTheme() {
 }
 export function apply() {
   const s = store.settings(), b = isBoard();
-  root.toggleAttribute('data-board', b); root.toggleAttribute('data-calm', s.calm);
+  root.toggleAttribute('data-board', b); root.toggleAttribute('data-calm', s.calm); root.toggleAttribute('data-focus', s.focus);
   paintTheme(); fit(); keepAwake(b);
 }
 export function setSize(n) { // تەنها قەبارەی دەق، نەک دوگمە و وێنە و بۆکس
@@ -66,6 +66,18 @@ export function setSize(n) { // تەنها قەبارەی دەق، نەک دوگ
 }
 let timer; addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(apply, 120); });
 document.fonts?.ready.then(fit);
+
+/* ---------- هێڵی خوێندنەوە و دۆخی خوێندنەوە ---------- */
+// هێڵە تەنکەکە تەنها کاتێک دەردەکەوێت کە هێڵی هەنگاوەکان بە سکڕۆڵ لە شاشە دەرچووبێت.
+export const readBar = () => h('div', { class: 'rbar', 'aria-hidden': 'true' }, h('i'));
+export function paintBar() {
+  const b = document.querySelector('.rbar'), t = document.querySelector('.player .track'); if (!b || !t) return;
+  const n = t.children.length, i = +t.getAttribute('aria-valuenow') - 1, room = root.scrollHeight - innerHeight;
+  b.classList.toggle('on', t.getBoundingClientRect().bottom < 0);
+  b.firstChild.style.width = `${Math.min(100, (i + (room > 8 ? scrollY / room : 1)) / n * 100)}%`;
+}
+addEventListener('scroll', paintBar, { passive: true });
+export const focusExit = ui => iconBtn(ui.focusOff, 'cross', () => { store.setSetting('focus', false); apply(); }, 'unfocus');
 
 let install = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); install = e; });
@@ -93,6 +105,7 @@ export function openSettings(ui, onProfile) {
     wide() && sw(ui.board, ui.boardText, isBoard, v => store.setSetting('board', v ? 'on' : 'off')),
     sw(ui.dark, ui.darkText, () => store.settings().theme === 'dark', v => store.setSetting('theme', v ? 'dark' : 'light')),
     ui.friend && sw(ui.friend, ui.friendText, () => store.settings().friend, v => store.setSetting('friend', v)),
+    sw(ui.focus, ui.focusText, () => store.settings().focus, v => store.setSetting('focus', v)),
     sw(ui.sound, ui.soundText, () => store.settings().sound, v => store.setSetting('sound', v)),
     sw(ui.calm, ui.calmText, () => store.settings().calm, v => store.setSetting('calm', v))];
   if (canFull()) rows.push(btn(fsEl() ? ui.fullOff : ui.fullOn, () => { d.close(); toggleFull(); }, 'line wide', fsEl() ? 'unfull' : 'full'));
@@ -101,6 +114,6 @@ export function openSettings(ui, onProfile) {
     if (install) rows.push(btn(ui.install, async () => { const p = install; install = null; d.close(); try { await p.prompt(); } catch { /* */ } }, 'line wide', 'house'));
     else rows.push(h('details', { class: 'inst' }, h('summary', {}, ui.install), h('p', { class: 'help' }, ui.installWhy), h('ol', {}, (apple() ? ui.installApple : ui.installOther).map(x => h('li', {}, x)))));
   }
-  rows.push(btn(ui.defaults, () => { store.setSetting('board', 'auto'); store.setSetting('calm', false); store.setSetting('sound', true); store.setSetting('friend', true); store.setSetting('theme', 'light'); setSize(100); d.close(); }, 'plain'));
+  rows.push(btn(ui.defaults, () => { store.setSetting('board', 'auto'); store.setSetting('calm', false); store.setSetting('focus', false); store.setSetting('sound', true); store.setSetting('friend', true); store.setSetting('theme', 'light'); setSize(100); d.close(); }, 'plain'));
   const d = dialog(ui.settingsTitle, ui.close, h('div', { class: 'sets' }, rows));
 }

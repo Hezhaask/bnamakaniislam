@@ -2,9 +2,11 @@
 import { h, ar, say, image, icon, btn, iconBtn, rich, plain, dialog } from './ui.js';
 import * as store from './store.js';
 import { renderExercise } from './exercises.js';
-import { apply, openSettings, fullButton, watchFull, fit, shrink } from './settings.js';
+import { apply, openSettings, fullButton, watchFull, fit, shrink, readBar, paintBar, focusExit } from './settings.js';
 import { sparkle } from './sound.js';
 import { setupReport, backupBox } from './report.js';
+import { norm, words as split, buildIndex, find as lookup, excerpt } from './search.js';
+import { setupExtra, reviewCard, reviewPage, sheetPage, sheetList, backupNudge } from './extra.js';
 
 const app = document.getElementById('app');
 let book, ui, T, query = '', view = 0, keys = null;
@@ -16,7 +18,6 @@ const secOf = m => book.sections[m.section - 1];
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const showDate = s => { const [y, m, d] = s.split('-'); return ar(`${+d}/${+m}/${y}`); };
 const bar = (v, max, label) => h('div', { class: 'bar', role: 'progressbar', 'aria-label': label, 'aria-valuemin': 0, 'aria-valuemax': max, 'aria-valuenow': v }, h('i', { style: `width:${v / max * 100}%` }));
-const norm = s => s.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200c]/g, '').replace(/[يى]/g, 'ی').replace(/ك/g, 'ک').replace(/ھ/g, 'ه').replace(/ڕ/g, 'ر').replace(/ڵ/g, 'ل').replace(/ۆ/g, 'و').replace(/ێ/g, 'ی').replace(/[أإآ]/g, 'ا').toLowerCase().trim();
 // وەڵامی عەرەبیی ڕووت بە فۆنتی Amiri
 const isAr = t => /^[ء-ي\u064B-\u0652\s«»،.…؟:()]+$/.test(t) && /[يةكأإآىذضظ]|ال/.test(t);
 const answerText = t => h('span', isAr(t) ? { class: 'ar', lang: 'ar' } : {}, t);
@@ -60,19 +61,28 @@ function home() {
   const p = store.profile(), n = doneIn(book.lessons), up = nextUp();
   const begin = () => go(`lesson-${(nextUp() || book.lessons[0]).id}`);
   const results = h('div', { class: 'results' }), rest = h('div', {});
-  const search = h('input', { type: 'search', id: 'q', placeholder: ui.search, 'aria-label': ui.search, autocomplete: 'off', oninput: e => { query = e.target.value; find(); } }); search.value = query;
-  function find() {
-    const words = norm(query).split(/\s+/).filter(Boolean); rest.hidden = words.length > 0;
-    if (!words.length) { results.replaceChildren(); return; }
-    const hit = book.lessons.filter(m => { const x = norm([m.title, ...m.goals, secOf(m).title].join(' ')); return words.every(w => x.includes(w)); });
-    results.replaceChildren(h('h2', {}, ui.results), hit.length ? h('ul', { class: 'list' }, hit.map(m => lessonItem(m, true))) : h('p', {}, ui.noResult));
-    say(hit.length ? `${ar(hit.length)} ${ui.lesson}` : ui.noResult);
+  const search = h('input', { type: 'search', id: 'q', placeholder: ui.search, 'aria-label': ui.search, autocomplete: 'off', onfocus: () => buildIndex(book, getJSON).catch(() => { /* لە کاتی گەڕاندا دووبارە هەوڵ دەدرێتەوە */ }), oninput: e => { query = e.target.value; clearTimeout(wait); wait = setTimeout(find, 160); } }); search.value = query; let wait, turn = 0;
+  async function find(more) {
+    const ws = split(query), me = ++turn; rest.hidden = ws.length > 0;
+    if (!ws.length) { results.replaceChildren(); return; }
+    const hit = book.lessons.filter(m => { const x = norm([m.title, secOf(m).title].join(' ')); return ws.every(w => x.includes(w)); });
+    const top = () => hit.length > 0 && [h('h2', {}, ui.lessonWord), h('ul', { class: 'list' }, hit.map(m => lessonItem(m, true)))];
+    if (ws.every(w => w.length < 2)) { results.replaceChildren(...[top()].flat().filter(Boolean)); return; }
+    if (!results.children.length) results.replaceChildren(h('p', { class: 'help' }, ui.searching));
+    let R; try { R = lookup(await buildIndex(book, getJSON), ws); } catch { if (me === turn) results.replaceChildren(h('p', {}, ui.loadError)); return; }
+    if (me !== turn) return;
+    const max = more === true ? R.text.length : 15, n = hit.length + R.text.length + R.glossary.length;
+    results.replaceChildren(...[top(),
+      R.glossary.length > 0 && [h('h2', {}, ui.glossary), h('dl', { class: 'gloss' }, R.glossary.slice(0, 6).map(([a, b, c]) => h('div', {}, h('dt', {}, h('b', {}, a), h('span', { class: 'ar', lang: 'ar' }, b)), h('dd', {}, rich(c)))))],
+      R.text.length > 0 && [h('h2', {}, `${ui.inText} (${ar(R.text.length)})`), h('ul', { class: 'hits' }, R.text.slice(0, max).map(r => h('li', {}, link(`lesson-${r.m.id}@${r.step}`, { class: 'hit' }, h('small', {}, `${ui.lesson} ${ar(r.m.id)}: ${r.m.title}`), h('b', {}, r.title), excerpt(r.text || r.title, ws)))))],
+      R.text.length > max && h('div', { class: 'acts' }, btn(ui.showAll, () => find(true), 'line')), !n && h('p', {}, ui.noResult)].flat().filter(Boolean));
+    say(n ? `${ar(n)} ${ui.results}` : ui.noResult);
   }
   rest.append(h('h2', {}, ui.sections),
     h('div', { class: 'secs' }, book.sections.map(s => { const ls = book.lessons.filter(m => m.section === s.id), d = doneIn(ls); return link(`section-${s.id}`, { class: 'sec s' + s.id }, h('span', { class: 'medal' }, icon(s.icon)), h('span', { class: 'sect' }, h('small', {}, s.label), h('b', {}, s.title), h('span', {}, `${ar(d)} ${ui.of} ${ar(ls.length)} ${ui.lessons}`), bar(d, ls.length, s.title))); })),
     h('h2', {}, ui.more),
     h('div', { class: 'tiles' }, [['tests', 'pencil', ui.tests, ui.testsShort], ['glossary', 'search', ui.glossary, ui.glossaryShort], ['intro', 'book', ui.intro, ui.introShort], ['progress', 'list', ui.progressTitle, ui.progressShort]].map(([to, ic, a, b]) => link(to, { class: 'tile' }, icon(ic), h('span', {}, h('b', {}, a), h('small', {}, b))))),
-    h('h2', {}, ui.otherBooks), h('ul', { class: 'list' }, ui.series.filter(x => x.no !== book.no).map(x => h('li', {}, h('a', { class: 'lesson', href: x.href }, h('span', { class: 'num s1' }, ar(x.no)), h('span', { class: 'lt' }, h('b', {}, x.title), h('small', {}, x.ages)))))),
+    h('h2', {}, ui.otherBooks), h('ul', { class: 'list' }, ui.series.filter(x => x.no !== book.no).map(x => h('li', {}, h('a', { class: 'lesson', href: x.href }, h('span', { class: 'num s1' }, ar(x.no)), h('span', { class: 'lt' }, h('b', {}, x.title), h('small', {}, x.ages)))))), h('div', { class: 'acts' }, h('a', { class: 'btn line', href: '../books/' }, icon('book'), h('span', {}, ui.allBooks))),
     h('footer', { class: 'foot' }, h('b', {}, book.publisher), h('p', {}, book.preparedBy), h('p', {}, book.series), book.quranNote && h('p', {}, book.quranNote)));
   find();
   return [header(true), h('main', { id: 'main' },
@@ -81,7 +91,7 @@ function home() {
         up ? btn(p?.last ? ui.resume : ui.start, () => p ? begin() : profileDialog(begin), 'amber big', 'left', true) : link('test-all', { class: 'btn amber big' }, h('span', {}, ui.finalTest), icon('left')),
         p?.last && up && h('p', { class: 'at' }, `${ui.resumeAt} ${up.title}`), !up && h('p', { class: 'at' }, ui.allDone),
         h('div', { class: 'prog' }, h('div', {}, h('span', {}, `${ar(n)} ${ui.of} ${ar(book.lessons.length)} ${ui.lessons}`)), bar(n, book.lessons.length, ui.progress))))),
-    h('div', { class: 'wrap body' }, h('div', { class: 'search' }, icon('search'), search), results, rest))];
+    h('div', { class: 'wrap body' }, h('div', { class: 'search' }, icon('search'), search), p && reviewCard(), results, rest))];
 }
 function section(id) {
   const s = book.sections[id - 1], ls = book.lessons.filter(m => m.section === id), t = store.profile()?.tests[`s${id}`];
@@ -110,12 +120,13 @@ const BLOCK = {
 };
 
 /* ---------- لێدەری وانە ---------- */
-async function lessonView(m, id) {
+async function lessonView(m, id, jump) {
   const L = await getJSON(m.file); if (id !== view) return null;
   const S = store.lesson(m.id), exs = L.exercises, allDone = () => exs.every(e => S.done[e.id]);
   const steps = [...L.screens, ...exs.map(e => ({ type: 'exercise', ex: e })), ...(L.homework ? [{ type: 'homework' }] : []), { type: 'end' }];
   const todo = () => L.screens.length + Math.max(exs.findIndex(e => !S.done[e.id]), 0);
   let i = Math.min(S.step, steps.length - 1); if (i === steps.length - 1) i = 0;
+  let hold = jump != null && jump < L.screens.length; if (hold) i = jump; // لە گەڕانەوە: شوێنی پێشووی خوێندن ناگۆڕدرێت
   const prof = store.profile(); prof.last = m.id; store.save();
   const stage = h('div', { class: 'stage' }), track = h('div', { class: 'track', role: 'progressbar', 'aria-valuemin': 1, 'aria-valuemax': steps.length }, steps.map(() => h('i')));
   const prev = btn(ui.prev, () => move(-1), 'line', 'right'), next = btn(ui.next, () => move(1), 'green', 'left', true);
@@ -126,7 +137,7 @@ async function lessonView(m, id) {
       x.ask && h('section', { class: 'yask' }, h('b', {}, x.askTitle), h('p', {}, x.ask)), h('section', { class: 'goals' }, h('h2', {}, icon('target'), x.title), h('ul', {}, x.goals.map(g => h('li', {}, icon('check'), h('span', {}, rich(g))))))];
     if (x.type === 'content') return [title(ICON[x.icon] || x.icon, rich(x.title), x.part), h('div', { class: 'blocks' }, x.blocks.map(b => BLOCK[b.type](b)))];
     if (x.type === 'exercise') { let miss = 0, counted = false; const e = x.ex; return [h('p', { class: 'lvl' }, `${ui.exercise} ${ar(exs.indexOf(e) + 1)} ${ui.of} ${ar(exs.length)}`), title('pencil', rich(e.prompt)), renderExercise(e, {
-      ui, arabic: [], isDone: !!S.done[e.id], saved: S.text[e.id], saveText: v => { S.text[e.id] = v; store.save(); }, miss: () => { S.miss[e.id] = ++miss; store.save(); },
+      ui, arabic: [], isDone: !!S.done[e.id], saved: S.text[e.id], saveText: v => { S.text[e.id] = v; store.save(); }, miss: () => { S.miss[e.id] = ++miss; store.reviewMiss(`${m.id}-${e.id}`); store.save(); },
       done: () => { if (!miss) delete S.miss[e.id]; miss = 0; if (!counted) { counted = true; store.countDay(iso(new Date())); } S.done[e.id] = true; if (allDone()) S.done.star = true; store.save(); next.classList.add('pulse'); }
     })]; }
     if (x.type === 'homework') return [title('house', ui.homework), h('div', { class: 'holy' }, h('p', { class: 'hwt' }, rich(L.homework))), h('button', { type: 'button', class: 'btn line tick', 'aria-pressed': !!S.hw[0], onclick: e => { S.hw = [!S.hw[0]]; store.save(); e.currentTarget.setAttribute('aria-pressed', S.hw[0]); if (S.hw[0]) sparkle(e.currentTarget.firstChild); } }, icon('check'), h('span', {}, ui.homeworkDone))];
@@ -134,21 +145,21 @@ async function lessonView(m, id) {
     S.read = true; S.step = 0; store.save();
     return [h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, icon('star', ok ? 'on' : '')), h('h1', { tabindex: -1 }, ok ? ui.wonTitle : ui.almostTitle), h('p', {}, ok ? m.title : ui.almostText),
       h('div', { class: 'acts' }, !ok && btn(ui.toExercises, () => { i = todo(); show(); }, 'amber', 'pencil'), last && link(`test-s${m.section}`, { class: 'btn ' + (ok ? 'amber' : 'line') }, icon('pencil'), h('span', {}, `${ui.sectionTest}: ${secOf(m).title}`)),
-        nx && link(`lesson-${nx.id}`, { class: 'btn ' + (ok && !last ? 'amber' : 'line') }, h('span', {}, `${ui.nextLesson}: ${nx.title}`), icon('left')), link(`section-${m.section}`, { class: 'btn line' }, ui.backSection)))];
+        nx && link(`lesson-${nx.id}`, { class: 'btn ' + (ok && !last ? 'amber' : 'line') }, h('span', {}, `${ui.nextLesson}: ${nx.title}`), icon('left')), link(`section-${m.section}`, { class: 'btn line' }, ui.backSection), link(`sheet-${m.id}`, { class: 'btn line' }, icon('page'), h('span', {}, ui.sheetTitle))), backupNudge())];
   }
   function show(focus = true) {
     const x = steps[i]; stage.replaceChildren(...body(x).filter(Boolean)); stage.dataset.type = x.type;
-    if (x.type !== 'end') { S.step = i; store.save(); }
+    if (x.type !== 'end' && !hold) { S.step = i; store.save(); } hold = false;
     [...track.children].forEach((d, k) => { d.className = k < i ? 'was' : k === i ? 'now' : ''; });
     track.setAttribute('aria-valuenow', i + 1); track.setAttribute('aria-label', `${ui.step} ${ar(i + 1)} ${ui.of} ${ar(steps.length)}`);
     prev.disabled = i === 0; next.hidden = x.type === 'end'; next.classList.remove('pulse'); next.firstChild.textContent = i === steps.length - 2 ? ui.finish : ui.next;
     if (x.type === 'end') sparkle(stage.querySelector('.estars .on'), 150);
-    fit(); scrollTo(0, 0); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
+    fit(); scrollTo(0, 0); paintBar(); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
   }
   const move = d => { if (steps[i + d]) { i += d; show(); } };
   keys = e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowLeft' && !next.hidden) move(1); if (e.key === 'ArrowRight') move(-1); };
   show(false); new ResizeObserver(shrink).observe(stage);
-  return [header(), h('main', { id: 'main', class: 'player' }, track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
+  return [header(), h('main', { id: 'main', class: 'player' }, readBar(), focusExit(ui), track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
 }
 addEventListener('keydown', e => keys?.(e));
 
@@ -158,7 +169,7 @@ const auto = X => X.questions.filter(q => q.type !== 'write');
 function tests() {
   const p = store.profile();
   return page('', ui.tests, ui.testsIntro, h('ul', { class: 'list' }, T.tests.map((X, k) => { const r = p?.tests[X.id]; return h('li', {}, link(`test-${X.id}`, { class: 'lesson' }, h('span', { class: 'num s' + (k < 3 ? k + 1 : 4) }, k < 3 ? ar(k + 1) : icon('star')), h('span', { class: 'lt' }, h('b', {}, X.title), h('small', {}, r ? `${ui.best} ${ar(r.best)} ${ui.of} ${ar(r.of)} · ${grade(r.best, r.of)}` : `${ar(X.questions.length)} ${ui.questionWord}`)))); })),
-    p?.tests.all && passed(p) && h('div', { class: 'acts' }, link('certificate', { class: 'btn green' }, icon('star'), h('span', {}, ui.seeCert))));
+    p?.tests.all && passed(p) && h('div', { class: 'acts' }, link('certificate', { class: 'btn green' }, icon('star'), h('span', {}, ui.seeCert))), h('h2', {}, ui.printing), h('p', { class: 'help' }, ui.sheetTests), h('div', { class: 'acts' }, T.tests.map(X => link(`sheet-${X.id}`, { class: 'btn line' }, icon('page'), h('span', {}, X.title)))), sheetList());
 }
 const passed = p => p.tests.all && p.tests.all.best / p.tests.all.of >= .5;
 function test(tid) {
@@ -179,7 +190,7 @@ function test(tid) {
   function finish() {
     const A = run.a, of = auto(X).length, wrong = Q.map((q, k) => [q, A[k]]).filter(([q, a]) => q.type !== 'write' && a !== q.answer), n = of - wrong.length, W = Q.map((q, k) => [q, A[k]]).filter(([q]) => q.type === 'write'), g = grade(n, of);
     const val = (q, v) => q.type === 'truefalse' ? (v ? ui.true : ui.false) : v;
-    store.setTest(tid, n, of, iso(new Date())); run = null;
+    store.setTest(tid, n, of, iso(new Date())); wrong.forEach(([q]) => store.reviewMiss(`t-${tid}-${q.no}`)); run = null;
     box.replaceChildren(h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, icon('star', 'on')), h('h2', { tabindex: -1 }, g), h('p', { class: 'big' }, `${ui.score} ${ar(n)} ${ui.of} ${ar(of)}`), tid === 'all' && !passed(p) && h('p', {}, ui.certNeed),
       h('div', { class: 'acts' }, tid === 'all' && passed(p) && link('certificate', { class: 'btn amber' }, icon('star'), h('span', {}, ui.seeCert)), btn(ui.examAgain, intro, 'line'), link('tests', { class: 'btn line' }, ui.tests))),
       ...(wrong.length ? [h('h2', {}, ui.review), h('ul', { class: 'wrongs' }, wrong.map(([q, a]) => h('li', {}, h('p', {}, `${ar(q.no)}. ${q.text}`), h('p', { class: 'ans no' }, icon('cross'), h('span', {}, `${ui.yourAnswer} `, answerText(val(q, a)))), h('p', { class: 'ans yes' }, icon('check'), h('span', {}, `${ui.rightAnswer} `, answerText(val(q, q.answer)))))))] : []),
@@ -222,7 +233,7 @@ function progress() {
   const stat = (n, of, label) => h('li', {}, h('b', {}, ar(n), of > 0 && h('small', {}, ` ${ui.of} ${ar(of)}`)), h('span', {}, label));
   const weak = p ? book.lessons.filter(m => Object.values(p.lessons[m.id]?.miss || {}).reduce((a, b) => a + b, 0) >= 2) : [], names = l => h('ul', { class: 'names' }, l.map(m => h('li', {}, link(`lesson-${m.id}`, { class: 'nl' }, `${ar(m.id)}. ${m.title}`))));
   const part = (t, ...k) => h('section', {}, h('h2', {}, t), ...k);
-  return page('reppage', ui.progressTitle, ui.progressText, p ? [h('div', { class: 'acts noprint' }, btn(ui.printPdf, () => print(), 'amber'), btn(ui.writing, () => writings(p), 'line')),
+  return page('reppage', ui.progressTitle, ui.progressText, p && backupNudge(), p ? [h('div', { class: 'acts noprint' }, btn(ui.printPdf, () => print(), 'amber'), btn(ui.writing, () => writings(p), 'line')),
     h('article', { class: 'report' }, h('style', {}, '@media print{@page{size:A4 portrait;margin:12mm}html,body{font-size:11pt!important}}'), h('header', {}, h('img', { src: 'images/logo.webp', alt: book.publisher, width: 640, height: 211 }), h('div', {}, h('b', {}, p.name), h('p', {}, book.title), h('p', {}, `${ui.date}: ${showDate(iso(new Date()))}`))),
       h('ul', { class: 'stats' }, stat(doneIn(book.lessons), book.lessons.length, ui.repLessons), stat(Object.keys(p.days).length, 0, ui.studyDays), T.tests.map(X => { const r = p.tests[X.id]; return r ? stat(r.best, r.of, X.title.replace(/^تاقیکردنەوەی /, '')) : h('li', {}, h('b', {}, '–'), h('span', {}, X.title.replace(/^تاقیکردنەوەی /, ''))); })),
       part(ui.repSections, h('ul', { class: 'rbars' }, book.sections.map(s => { const ls = book.lessons.filter(m => m.section === s.id), n = doneIn(ls); return h('li', {}, h('span', {}, s.title), h('div', { class: 'bar', 'aria-hidden': 'true' }, h('i', { style: `width:${n / ls.length * 100}%` })), h('b', {}, `${ar(n)} ${ui.of} ${ar(ls.length)}`)); }))),
@@ -234,11 +245,11 @@ function progress() {
 const PAGES = { tests, certificate, glossary, intro, progress };
 async function route(first) {
   const id = ++view, hash = location.hash.slice(1); keys = null; if (hash === 'main') return;
-  const s = hash.match(/^section-([1-3])$/), l = hash.match(/^lesson-(\d{1,2})$/), t = hash.match(/^test-(s[1-3]|all)$/), m = l && book.lessons.find(x => x.id === +l[1]);
+  const s = hash.match(/^section-([1-3])$/), l = hash.match(/^lesson-(\d{1,2})(?:@(\d{1,2}))?$/), sh = hash.match(/^sheet-(\d{1,2}|s[1-3]|all)$/), t = hash.match(/^test-(s[1-3]|all)$/), m = l && book.lessons.find(x => x.id === +l[1]);
   let out;
   try {
-    if ((m || t || hash === 'certificate') && !store.profile()) { app.replaceChildren(...home()); profileDialog(() => route()); return; }
-    out = m ? await lessonView(m, id) : s ? section(+s[1]) : t ? test(t[1]) : Object.hasOwn(PAGES, hash) ? await PAGES[hash]() : home();
+    if ((m || t || hash === 'certificate' || hash === 'review') && !store.profile()) { app.replaceChildren(...home()); profileDialog(() => route()); return; }
+    out = m ? await lessonView(m, id, l[2] && +l[2]) : s ? section(+s[1]) : t ? test(t[1]) : hash === 'review' ? await reviewPage() : sh ? await sheetPage(sh[1]) || home() : Object.hasOwn(PAGES, hash) ? await PAGES[hash]() : home();
   } catch (e) { console.error(e); out = failure(() => route()); }
   if (!out || id !== view) return;
   app.replaceChildren(...out); fit(); scrollTo(0, 0);
@@ -249,9 +260,9 @@ const failure = retry => [h('main', { id: 'main', class: 'boot' }, h('h1', { tab
 async function boot() {
   try { const [b, u, y, t] = await Promise.all(['content/book.json', '../content/ui.json', '../content/ui-youth.json', 'content/tests.json'].map(getJSON)); book = b; ui = { ...u, ...y }; T = t; if (book.no === 3) ui = { ...ui, ...y.adult }; }
   catch (e) { console.error(e); app.replaceChildren(...failure(() => location.reload())); return; }
-  setupReport({ book, ui, link, getJSON }); apply(); await route(true);
+  setupReport({ book, ui, link, getJSON }); setupExtra({ book, ui, link, go, getJSON, page }); apply(); await route(true);
 }
 watchFull(() => document.querySelectorAll('.fs').forEach(b => b.replaceWith(fullButton(ui))));
-addEventListener('hashchange', e => { if (location.hash === '#main') { document.querySelector('main h1')?.focus(); history.replaceState(null, '', e.oldURL); return; } route(); });
+addEventListener('hashchange', e => { if (!ui) return; if (location.hash === '#main') { document.querySelector('main h1')?.focus(); history.replaceState(null, '', e.oldURL); return; } route(); });
 if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* ئەپەکە بەبێ ئەمەش کار دەکات */ }));
 boot();

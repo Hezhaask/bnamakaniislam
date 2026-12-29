@@ -2,8 +2,9 @@ import { h, ar, say, image, icon, btn, iconBtn, rich, dialog } from './ui.js';
 import * as store from './store.js';
 import { renderExercise } from './exercises.js';
 import { PAGES, setup } from './pages.js';
-import { apply, openSettings, fullButton, watchFull, fit, shrink } from './settings.js';
+import { apply, openSettings, fullButton, watchFull, fit, shrink, readBar, paintBar, focusExit } from './settings.js';
 import { sparkle } from './sound.js';
+import { setupExtra, reviewCard, reviewPage, sheetPage } from './extra.js';
 import { setupReport, earned, newBadges, badgeList, friend } from './report.js';
 
 const app = document.getElementById('app');
@@ -87,7 +88,7 @@ function home() {
       return link(`section-${s.id}`, { class: 'sec', style: `--c:${s.color}` }, h('span', { class: 'medal' }, image({ ...s.icon, alt: '' })), h('span', { class: 'sect' }, h('small', {}, s.label), h('b', {}, s.title), h('span', {}, `${ar(x.done)} ${ui.of} ${ar(ls.length)} ${ui.lessons}`), bar(x.done, ls.length, s.title)));
     })),
     h('h2', {}, ui.more),
-    h('div', { class: 'tiles' }, [['stars', 'star', book.starsTitle, ui.starsShort], ['memorize', 'quran', book.memorizeTitle, ui.memShort], ['exam', 'pencil', book.examTitle, ui.examShort], ['parents', 'person', ui.parents, ui.parentsShort]].map(([to, ic, a, b]) => link(to, { class: 'tile' }, icon(ic), h('span', {}, h('b', {}, a), h('small', {}, b))))),
+    h('div', { class: 'tiles' }, [['stars', 'star', book.starsTitle, ui.starsShort], ['memorize', 'quran', book.memorizeTitle, ui.memShort], ['exam', 'pencil', book.examTitle, ui.examShort], ['parents', 'person', ui.parents, store.backupDue(true) ? ui.nudgeTile : ui.parentsShort]].map(([to, ic, a, b]) => link(to, { class: 'tile' }, icon(ic), h('span', {}, h('b', {}, a), h('small', {}, b))))),
     p && h('h2', {}, ui.badges), p && badgeList(p),
     h('h2', {}, book.peopleTitle), h('div', { class: 'family' }, image({ ...book.family, alt: '' })),
     h('ul', { class: 'people' }, book.people.map(x => h('li', {}, image({ ...x.image, alt: '' }), h('div', {}, h('b', {}, x.name), h('p', {}, x.text))))),
@@ -99,7 +100,7 @@ function home() {
         up ? h('button', { type: 'button', class: 'btn amber big', onclick: () => p ? begin() : profileDialog(begin) }, h('span', {}, p?.last ? ui.resume : ui.start), icon('left')) : link('exam', { class: 'btn amber big' }, h('span', {}, book.examTitle), icon('left')), !up && h('p', { class: 'at' }, ui.allDone),
         p?.last && up && h('p', { class: 'at' }, `${ui.resumeAt} ${up.title}`),
         h('div', { class: 'prog' }, h('div', {}, h('span', {}, `${ar(t.done)} ${ui.of} ${ar(book.lessons.length)} ${ui.lessons}`), h('span', { class: 'cnt' }, icon('star', 'on'), ar(t.stars))), bar(t.done, book.lessons.length, ui.progress)))),
-    h('div', { class: 'wrap body' }, h('div', { class: 'search' }, icon('search'), search), results, rest))];
+    h('div', { class: 'wrap body' }, h('div', { class: 'search' }, icon('search'), search), p && reviewCard(), results, rest))];
 }
 function section(id) {
   const s = book.sections[id - 1], ls = book.lessons.filter(m => m.section === id), t = totals(ls);
@@ -168,7 +169,7 @@ async function lessonView(m, forced, id) {
     if (x.type === 'content') return [title(x.icon, x.title, x.part), h('div', { class: 'blocks' + (x.blocks.some(b => b.type === 'image') ? ' side' : '') }, x.blocks.map(b => BLOCK[b.type]?.(b, L.arabic)))];
     if (x.type === 'exercise') { let miss = 0, counted = false; return [h('p', { class: 'lvl ' + x.ex.level }, icon('star'), book.levels[x.ex.level].title), title('pencil', rich(x.ex.prompt, L.arabic)), renderExercise(x.ex, {
       ui, arabic: L.arabic, isDone: !!P.done[x.ex.id], saved: P.text[x.ex.id], saveText: v => { P.text[x.ex.id] = v; store.save(); },
-      miss: () => { P.miss[x.ex.id] = ++miss; store.save(); }, // هەوڵە هەڵەکانی دواین جار، بۆ ڕاپۆرتی دایک و باوک
+      miss: () => { P.miss[x.ex.id] = ++miss; store.reviewMiss(`${m.id}-${x.ex.id}`); store.save(); }, // هەوڵە هەڵەکانی دواین جار، بۆ ڕاپۆرتی دایک و باوک
       done: () => {
         if (!miss) delete P.miss[x.ex.id]; miss = 0;
         if (!counted) { counted = true; const d = new Date(); store.countDay(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`); }
@@ -194,13 +195,13 @@ async function lessonView(m, forced, id) {
     prev.disabled = i === 0; next.hidden = x.type === 'end'; next.classList.remove('pulse');
     next.firstChild.textContent = i === steps.length - 2 ? ui.finish : ui.next;
     if (x.type === 'end') stage.querySelectorAll('.estars .on').forEach((s, k) => sparkle(s, 150 + k * 350));
-    fit(); scrollTo(0, 0); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
+    fit(); scrollTo(0, 0); paintBar(); if (focus) stage.querySelector('h1')?.focus({ preventScroll: true });
   }
   const move = d => { if (steps[i + d]) { i += d; show(); } };
   keys = e => { if (/INPUT|TEXTAREA/.test(e.target.tagName) || document.querySelector('dialog[open]') || e.altKey || e.ctrlKey || e.metaKey) return; if (e.key === 'ArrowLeft' && !next.hidden) move(1); if (e.key === 'ArrowRight') move(-1); };
   show(false);
   new ResizeObserver(shrink).observe(stage);
-  return [header(), h('main', { id: 'main', class: 'player' }, track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
+  return [header(), h('main', { id: 'main', class: 'player' }, readBar(), focusExit(ui), track, stage), h('nav', { class: 'nav', 'aria-label': ui.lesson }, h('div', { class: 'wrap' }, prev, next))];
 }
 let keys = null;
 addEventListener('keydown', e => keys?.(e));
@@ -209,11 +210,11 @@ addEventListener('keydown', e => keys?.(e));
 async function route(first) {
   const id = ++view, hash = location.hash.slice(1); keys = null;
   if (hash === 'main') return; // بەستەری «بڕۆ بۆ ناوەڕۆک»
-  let out; const s = hash.match(/^section-([1-3])$/), l = hash.match(/^lesson-(\d{1,2})(?:-(small|big))?$/);
+  let out; const s = hash.match(/^section-([1-3])$/), l = hash.match(/^lesson-(\d{1,2})(?:-(small|big))?$/), sh = hash.match(/^sheet-(\d{1,2}|exam)$/);
   try {
     const m = l && book.lessons.find(x => x.id === +l[1] && x.file);
-    if ((m || ['stars', 'memorize', 'exam', 'certificate'].includes(hash)) && !store.profile()) { app.replaceChildren(...home()); profileDialog(() => route()); return; }
-    out = m ? await lessonView(m, l[2], id) : s ? section(+s[1]) : PAGES[hash] ? await PAGES[hash]() : home();
+    if ((m || ['stars', 'memorize', 'exam', 'certificate', 'review'].includes(hash)) && !store.profile()) { app.replaceChildren(...home()); profileDialog(() => route()); return; }
+    out = m ? await lessonView(m, l[2], id) : s ? section(+s[1]) : hash === 'review' ? await reviewPage() : sh ? await sheetPage(sh[1]) || home() : PAGES[hash] ? await PAGES[hash]() : home();
   } catch (e) { console.error(e); out = failure(() => route()); }
   if (!out || id !== view) return;
   app.replaceChildren(...out); fit(); scrollTo(0, 0);
@@ -227,9 +228,10 @@ async function boot() {
   catch (e) { console.error(e); app.replaceChildren(...failure(() => location.reload())); return; }
   setupReport({ book, ui, link, getJSON });
   setup({ book, ui, header, link, go, route, getJSON, BLOCK });
+  setupExtra({ book, ui, link, go, getJSON, page: (cls, title, sub, ...body) => [header(), h('main', { id: 'main', class: cls }, h('div', { class: 'wrap body' }, h('h1', { tabindex: -1 }, title), sub && h('p', { class: 'help' }, sub), ...body))] });
   apply(); await route(true);
 }
 watchFull(() => document.querySelectorAll('.fs').forEach(b => b.replaceWith(fullButton(ui))));
-addEventListener('hashchange', e => { if (location.hash === '#main') { document.querySelector('main h1')?.focus(); history.replaceState(null, '', e.oldURL); return; } route(); });
+addEventListener('hashchange', e => { if (!ui) return; if (location.hash === '#main') { document.querySelector('main h1')?.focus(); history.replaceState(null, '', e.oldURL); return; } route(); });
 if ('serviceWorker' in navigator && isSecureContext) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => { /* ئەپەکە بەبێ ئەمەش کار دەکات */ }));
 boot();

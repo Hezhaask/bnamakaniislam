@@ -25,3 +25,6 @@ textarea{width:100%;padding:.75rem 1rem;border:2px solid var(--line);border-radi
 @media(min-width:720px){.gloss{grid-template-columns:1fr 1fr}.medal{border-radius:1rem}}
 @media print{.noprint{display:none!important}}
 @media(max-width:640px){.wide3 td,.wide3 th{text-align:justify;text-align-last:start}}
+/* ئەنجامی گەڕان لە دەقدا */
+.hits{display:grid;gap:.6rem}.hit{display:grid;gap:.15rem;padding:.8rem 1rem;border-radius:1rem;background:var(--card);line-height:1.75}.hit small{color:var(--soft)}.hit b{color:var(--dt)}.exc{color:var(--ink)}mark{background:var(--softbg);color:var(--softfg);border-radius:.2em;padding-inline:.1em}
+@media(hover:hover){.hit:hover{box-shadow:inset 0 0 0 2px var(--gt)}}@media(min-width:720px){.hits{grid-template-columns:1fr 1fr}}

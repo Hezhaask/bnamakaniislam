@@ -2,6 +2,7 @@
 import { h, ar, say, image, icon, btn, rich, plain, dialog } from './ui.js';
 import * as store from './store.js';
 import { sparkle } from './sound.js';
+import { sheetList, backupNudge } from './extra.js';
 import { earned, newBadges, friend, reportView, backupBox } from './report.js';
 
 let book, ui, header, link, go, route, getJSON, BLOCK;
@@ -23,6 +24,7 @@ async function stars() {
     const toggle = (t, d) => { const k = `${t}-${d}`; if (W[k]) delete W[k]; else W[k] = true; store.save(); paint(`[data-k="${k}"]`); if (W[k]) sparkle(box.querySelector(`[data-k="${k}"]`)); };
     const cell = (t, d, big) => h('button', { type: 'button', class: big ? 'scell big' : 'scell', 'data-k': big ? `${t}-${d}` : null, 'aria-pressed': !!W[`${t}-${d}`], 'aria-label': `${T.tasks[t]}، ${T.days[d]}`, onclick: () => toggle(t, d) }, icon('star'));
     box.replaceChildren(
+      h('p', { class: 'phead' }, h('b', {}, store.profile().name), h('span', {}, `${ui.weekOf} ${showDate(key)}`)),
       h('div', { class: 'wnav' }, btn(ui.prevWeek, () => { shift--; paint(); }, 'line', 'right'), h('p', {}, h('b', {}, shift ? `${ui.weekOf} ${showDate(key)}` : ui.thisWeek), h('span', { class: 'cnt' }, icon('star', 'on'), total)), btn(ui.nextWeek, () => { shift++; paint(); }, 'line', 'left', true)),
       h('div', { class: 'days', role: 'group' }, T.days.map((x, d) => h('button', { type: 'button', class: 'choice', 'data-d': d, 'aria-pressed': d === day, onclick: () => { day = d; paint(`[data-d="${d}"]`); } }, x))),
       h('ul', { class: 'tasks' }, T.tasks.map((x, t) => h('li', {}, h('span', {}, x), cell(t, day, true)))),
@@ -33,7 +35,7 @@ async function stars() {
     if (focus) box.querySelector(focus)?.focus({ preventScroll: true });
   };
   paint();
-  return page('', T.title, T.intro, box);
+  return page('starpage', T.title, T.intro, box, h('style', {}, '@media print{html,body{font-size:13pt!important}}'), h('div', { class: 'acts' }, btn(ui.printA4, () => print(), 'line')));
 }
 
 /* ---------- ئەزبەرکردن ---------- */
@@ -76,7 +78,7 @@ async function exam() {
   }
   function finish() {
     const wrong = Q.filter((q, k) => run.a[k] !== q.answer), n = Q.length - wrong.length, g = gradeOf(X, n);
-    const had = earned(p); store.setExam(n, iso(new Date()), wrong.map(q => q.no)); run = null;
+    const had = earned(p); store.setExam(n, iso(new Date()), wrong.map(q => q.no)); wrong.forEach(q => store.reviewMiss(`t-exam-${q.no}`)); run = null;
     box.replaceChildren(h('section', { class: 'end' }, h('div', { class: 'estars', 'aria-hidden': 'true' }, icon('star', 'on')), h('h2', { tabindex: -1 }, g.label), h('p', { class: 'big' }, `${ui.score} ${ar(n)} ${ui.of} ${ar(Q.length)}`), n < X.certificateMin && h('p', {}, ui.certNeed), friend(n >= X.certificateMin ? 'cheerExam' : 'cheerRetry', n), newBadges(p, had),
       h('div', { class: 'acts' }, n >= X.certificateMin && link('certificate', { class: 'btn amber' }, icon('star'), h('span', {}, ui.seeCert)), btn(ui.examAgain, intro, 'line'))),
       wrong.length > 0 && h('section', {}, h('h2', {}, ui.review), h('ul', { class: 'wrongs' }, wrong.map(q => h('li', {}, h('p', {}, `${ar(q.no)}. `, qText(q)), link(`lesson-${q.lesson}`, { class: 'btn line' }, `${ui.openLesson}: ${book.lessons[q.lesson - 1].title}`))))) || '');
@@ -101,7 +103,7 @@ async function certificate() {
 
 /* ---------- دایک و باوک ---------- */
 let open = false, reportId = null, note = '';
-addEventListener('hashchange', () => { if (!/^#(parents|growing-up|report)$/.test(location.hash)) open = false; });
+addEventListener('hashchange', () => { if (!/^#(parents|growing-up|report|sheet-\w+)$/.test(location.hash)) open = false; });
 function gate(then) {
   let a, b; const q = h('b', { class: 'sum', dir: 'ltr' }), err = h('p', { class: 'err', role: 'alert' }), x = h('input', { type: 'text', inputmode: 'numeric', id: 'gate', maxlength: 4, autocomplete: 'off', 'aria-label': ui.gateText });
   const fresh = () => { a = 6 + Math.floor(Math.random() * 4); b = 12 + Math.floor(Math.random() * 7); q.textContent = `${ar(a)} × ${ar(b)} = ؟`; x.value = ''; };
@@ -123,7 +125,7 @@ async function parents() {
     dialog(`${ui.writing}: ${p.name}`, ui.close, out.length ? h('ul', { class: 'wrongs' }, out) : h('p', {}, ui.noWriting));
   };
   const keep = backupBox(text => { note = text; route(); }); keep.msg.textContent = note; if (note) setTimeout(() => keep.msg.scrollIntoView({ block: 'center' }), 50); note = '';
-  return page('', F.title, F.intro,
+  return page('', F.title, F.intro, backupNudge(true),
     h('ol', { class: 'points' }, F.tips.map((x, i) => { const [a, ...r] = x.split(':'); return h('li', {}, h('b', { 'aria-hidden': 'true' }, ar(i + 1)), h('span', {}, h('strong', {}, a + ':'), r.join(':'))); })),
     h('h2', {}, F.howTitle), h('p', {}, F.how),
     F.showGrowingUp && link('growing-up', { class: 'btn green' }, h('span', {}, F.growingUpTitle), icon('left')),
@@ -132,8 +134,9 @@ async function parents() {
       return h('li', {}, h('div', {}, h('b', {}, p.name), h('small', {}, book.levels[p.level].title), h('p', {}, `${ar(ls.filter(l => l.read && (l.done['star-small'] || l.done['star-big'])).length)} ${ui.of} ${ar(29)} ${ui.lessons} · ${ar(st)} ${ui.stars}${p.exam ? ` · ${ui.exam}: ${ar(p.exam.best)} ${ui.of} ${ar(20)}` : ''}`)),
         h('div', { class: 'acts' }, btn(ui.report, () => { reportId = p.id; go('report'); }, 'green'), btn(ui.writing, () => written(p), 'line'), btn(ui.reset, () => confirmBox(ui.resetAsk.replace('{n}', p.name), () => store.resetProfile(p.id)), 'line'), btn(ui.remove, () => confirmBox(ui.removeAsk.replace('{n}', p.name), () => store.removeProfile(p.id)), 'line')));
     })) : h('p', {}, ui.noProfiles),
+    h('h2', {}, ui.printing), sheetList(), h('div', { class: 'acts' }, link('sheet-exam', { class: 'btn line' }, icon('pencil'), h('span', {}, book.examTitle)), link('stars', { class: 'btn line' }, icon('star'), h('span', {}, book.starsTitle))),
     h('h2', {}, ui.backupTitle), keep.box,
-    h('h2', {}, ui.otherBooks), h('ul', { class: 'list' }, book.series2.map(x => h('li', {}, h('a', { class: 'lesson', href: x.href }, h('span', { class: 'num', style: 'background:#14532D' }, ar(x.no)), h('span', { class: 'lt' }, h('b', {}, x.title), h('small', {}, x.ages)))))),
+    h('h2', {}, ui.otherBooks), h('ul', { class: 'list' }, book.series2.map(x => h('li', {}, h('a', { class: 'lesson', href: x.href }, h('span', { class: 'num', style: 'background:#14532D' }, ar(x.no)), h('span', { class: 'lt' }, h('b', {}, x.title), h('small', {}, x.ages)))))), h('div', { class: 'acts' }, h('a', { class: 'btn line', href: 'books/' }, icon('book'), h('span', {}, ui.allBooks))),
     h('p', { class: 'help' }, ui.privacy), btn(ui.lock, () => { open = false; go('home'); }, 'line'));
 }
 async function growingUp() {

@@ -1,7 +1,7 @@
 /* Service worker: ئەپەکە بەبێ ئینتەرنێت کار دەکات.
    کۆد و JSON: سەرەتا تۆڕ (بە سنووری کات)، پاشان کاش. وێنە و فۆنت: سەرەتا کاش.
    کاتێک وێنەیەک یان فۆنتێک گۆڕدرا، VERSION بگۆڕە. */
-const VERSION = 'v8';
+const VERSION = 'v9';
 const PREFIX = 'sunna-basics-';
 const CACHE = PREFIX + VERSION;
 
@@ -24,7 +24,7 @@ const put = async (req, res) => {
 
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
-  const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? await cache.match('index.html') : undefined);
+  const hit = await cache.match(req, { ignoreSearch: true }) || (req.mode === 'navigate' ? (await cache.match(/\/books\//.test(req.url) ? 'books/index.html' : 'index.html')) : undefined);
   const net = fetch(req).then(r => put(req, r));
   if (!hit) return net;
   const late = new Promise(r => setTimeout(r, 2500, hit));
